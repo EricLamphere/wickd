@@ -4955,7 +4955,7 @@ dependencies = [
 
 [[package]]
 name = "wickd"
-version = "1.4.6"
+version = "1.4.7"
 dependencies = [
  "reqwest 0.12.28",
  "serde",

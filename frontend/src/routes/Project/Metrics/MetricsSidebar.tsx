@@ -34,6 +34,9 @@ interface Props {
   /** the metric index (plan 13); `indexActive` while it's shown */
   onShowIndex: () => void;
   indexActive: boolean;
+  /** re-read the catalog; `refreshing` while it loads */
+  onRefresh: () => void;
+  refreshing: boolean;
 }
 
 function groupByModel(metrics: CatalogMetric[]): [string, CatalogMetric[]][] {
@@ -45,7 +48,7 @@ function groupByModel(metrics: CatalogMetric[]): [string, CatalogMetric[]][] {
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
-export function MetricsSidebar({ catalog, selected, savedQuery, onSelectMetric, onRunSaved, onEditSaved, onOpenYaml, onShowIndex, indexActive }: Props) {
+export function MetricsSidebar({ catalog, selected, savedQuery, onSelectMetric, onRunSaved, onEditSaved, onOpenYaml, onShowIndex, indexActive, onRefresh, refreshing }: Props) {
   const { filter, update } = useMetricFilter();
   const metrics = useMemo(() => filterMetrics(catalog.metrics, filter), [catalog.metrics, filter]);
   const saved = useMemo(() => filterSavedQueries(catalog.saved_queries, catalog.metrics, filter), [catalog.saved_queries, catalog.metrics, filter]);
@@ -60,7 +63,8 @@ export function MetricsSidebar({ catalog, selected, savedQuery, onSelectMetric, 
         indexActive ? 'bg-brand-950/40 text-brand-200' : 'text-gray-300 hover:bg-gray-800/60'}`}>
         <LayoutGrid className="w-3.5 h-3.5" />All metrics
       </button>
-      <MetricFilterBar metrics={catalog.metrics} filter={filter} onChange={update} className="mx-2 mt-2 mb-2" />
+      <MetricFilterBar metrics={catalog.metrics} filter={filter} onChange={update} onRefresh={onRefresh} refreshing={refreshing}
+        className="mx-2 mt-2 mb-2" />
       <div className="flex-1 overflow-y-auto pb-4">
         {groupByModel(metrics).map(([model, items]) => (
           <section key={model} className="mb-2">

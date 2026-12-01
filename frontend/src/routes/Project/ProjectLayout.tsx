@@ -9,6 +9,7 @@ import { BottomPane } from './components/BottomPane';
 import { CommandPalette } from './components/CommandPalette';
 import { RefactorHost } from './components/refactor/RefactorHost';
 import { NoteHost } from './Metrics/notes/NoteHost';
+import { useSemanticCacheSync } from './Metrics/useMetricExplorer';
 import { ScheduleFailureToast } from '../../components/schedule/ScheduleFailureToast';
 import { WickyPane } from './components/Wicky/WickyPane';
 import { useStatePreviewCache } from './components/slim/useStatePreviewCache';
@@ -28,6 +29,7 @@ export default function ProjectLayout() {
   const { projectId } = useParams<{ projectId: string }>();
   const id = Number(projectId);
   useStatePreviewCache(id);
+  useSemanticCacheSync(id);
 
   const { data: graph } = useQuery({
     queryKey: ['models', id],

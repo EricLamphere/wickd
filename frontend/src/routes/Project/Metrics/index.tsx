@@ -9,7 +9,7 @@
 // Notes tab (?tab=notes): metric notes, Markdown files in the project (notes/, plan 30).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api';
 import type { DashboardWidget } from '../../../lib/dashboardsApi';
 import { semanticErrorBody, type CatalogSavedQuery, type SemanticCatalogDto } from '../../../lib/semanticApi';
@@ -37,7 +37,7 @@ import { ExploreView } from './explore/ExploreView';
 import { MetricIndex } from './explore/MetricIndex';
 import { MetricPage } from './explore/MetricPage';
 import { useMetricPeriod } from './explore/useMetricPages';
-import { useActiveTarget, useSemanticCatalog } from './useMetricExplorer';
+import { useActiveTarget, useRefreshSemanticCatalog, useSemanticCatalog } from './useMetricExplorer';
 
 function errorText(err: unknown): string | null {
   if (!err) return null;
@@ -155,6 +155,8 @@ function Explorer({ projectId, catalog, onMonitor, onOpenDashboard, onOpenMonito
   const [params, setParams] = useSearchParams();
   const [period, setPeriod] = useMetricPeriod(projectId);
   const labels = useMemo(() => labelsFor(catalog), [catalog]);
+  const refreshCatalog = useRefreshSemanticCatalog(projectId);
+  const catalogFetching = useIsFetching({ queryKey: ['semantic-catalog', projectId] }) > 0;
   const { data: graph } = useQuery({ queryKey: ['graph', projectId], queryFn: () => api.models.graph(projectId) });
   const { open } = useOpenInFiles(projectId);
   const metricNames = useMemo(() => catalog.metrics.map((m) => m.name), [catalog]);
@@ -216,6 +218,8 @@ function Explorer({ projectId, catalog, onMonitor, onOpenDashboard, onOpenMonito
         onRunSaved={exploreSaved}
         onEditSaved={exploreSaved}
         onOpenYaml={(m) => { const uid = metricUid.get(m); if (uid) open(uid); }}
+        onRefresh={() => { void refreshCatalog(); }}
+        refreshing={catalogFetching}
       />
       {!pageMetric && (
         <main className="flex-1 min-w-0 min-h-0 overflow-auto">

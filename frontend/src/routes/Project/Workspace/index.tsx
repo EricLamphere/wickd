@@ -19,6 +19,9 @@ import { findNodePath, updateNode } from './types';
 import { alertError, confirmDialog, promptDialog } from '../../../lib/dialogs';
 import { CONTENT_KEY, EXPANDED_KEY, RESULTS_KEY, TAB_KEY } from './sessionKeys';
 import { firstFile, nextUntitledName, readOpenFile, rememberOpenFile } from './openFile';
+import { sqlCompletionContext } from '../lib/sqlCompletionContext';
+import { statementAtOffset } from '../lib/sqlStatements';
+import { attachStatementIndicator, type RunSpan, type StatementIndicator } from './statementIndicator';
 
 /** How long "Saved ✓" shows after a save. */
 const SAVED_FLASH_MS = 2000;
@@ -130,6 +133,10 @@ export default function WorkspacePage() {
   const [saving, setSaving] = useState(false);
   const editorRef = useRef<Parameters<NonNullable<Parameters<typeof Editor>[0]['onMount']>>[0] | null>(null);
   const handleRunRef = useRef<() => void>(() => {});
+  const indicatorRef = useRef<StatementIndicator | null>(null);
+  // The last run's bar, per file, so it survives the editor remounting (Code ↔ Compiled SQL)
+  const lastRunRef = useRef<{ path: string | null; run: RunSpan } | null>(null);
+  const openPathRef = useRef<string | null>(null);
   const handleSaveRef = useRef<() => void>(() => {});
   const editorKeyListenersRef = useRef<{ down: (e: KeyboardEvent) => void; up: (e: KeyboardEvent) => void } | null>(null);
 
@@ -307,6 +314,7 @@ export default function WorkspacePage() {
   }, [id]);
 
   useEffect(() => { setSelectedPath(openPath); }, [openPath]);
+  useEffect(() => { openPathRef.current = openPath; }, [openPath]);
 
   // Never land on an empty editor: with no file open (none remembered, or it's gone),
   // open the first file in the tree.
@@ -501,13 +509,17 @@ export default function WorkspacePage() {
     if (running) return;
     const editor = editorRef.current;
     let sql = editorContent;
-    if (editor) {
-      const sel = editor.getSelection();
-      if (sel && !sel.isEmpty()) {
-        sql = editor.getModel()?.getValueInRange(sel) ?? editorContent;
-      }
+    const model = editor?.getModel();
+    const sel = editor?.getSelection();
+    if (model && sel && !sel.isEmpty()) {
+      // A selection runs exactly what's selected
+      sql = model.getValueInRange(sel);
+    } else if (model && sel) {
+      // Otherwise only the `;`-separated statement under the cursor
+      sql = statementAtOffset(model.getValue(), model.getOffsetAt(sel.getPosition()));
     }
     if (!sql.trim()) return;
+    indicatorRef.current?.startRun();
     setRunning(true);
     setRunError(null);
     if (!resultsOpen) {
@@ -523,10 +535,12 @@ export default function WorkspacePage() {
         timestamp: Date.now(),
       };
       setResults(result);
+      indicatorRef.current?.finishRun('success');
       try { sessionStorage.setItem(RESULTS_KEY(id), JSON.stringify(result)); } catch { /* quota */ }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       setRunError(msg);
+      indicatorRef.current?.finishRun('error');
     } finally {
       setRunning(false);
     }
@@ -547,7 +561,10 @@ export default function WorkspacePage() {
   }, []);
 
   // Cleanup completion provider on unmount
-  useEffect(() => () => { completionDisposableRef.current?.dispose(); }, []);
+  useEffect(() => () => {
+    completionDisposableRef.current?.dispose();
+    indicatorRef.current?.dispose();
+  }, []);
 
   const handleEditorMount = useCallback((editor: NonNullable<typeof editorRef.current>, monaco: Monaco) => {
     editorRef.current = editor;
@@ -562,10 +579,20 @@ export default function WorkspacePage() {
       setHasSelection(!e.selection.isEmpty());
     });
 
+    // Gutter bar marking the query Run would execute, colored by the last run's status
+    indicatorRef.current?.dispose();
+    const saved = lastRunRef.current;
+    indicatorRef.current = attachStatementIndicator(editor, {
+      initial: saved && saved.path === openPathRef.current ? saved.run : null,
+      onRunChange: (run) => {
+        lastRunRef.current = run ? { path: openPathRef.current, run } : null;
+      },
+    });
+
     // Clean up previous registration before re-registering
     completionDisposableRef.current?.dispose();
     completionDisposableRef.current = monaco.languages.registerCompletionItemProvider('sql', {
-      triggerCharacters: ["'", '"', '.', ' ', ','],
+      triggerCharacters: ["'", '"', '.', ' ', ',', '(', '\n'],
       provideCompletionItems(model: MonacoEditor.editor.ITextModel, position: MonacoEditor.Position) {
         const graph = graphDataRef.current;
         if (!graph) return { suggestions: [] };
@@ -700,10 +727,14 @@ export default function WorkspacePage() {
           return { suggestions };
         }
 
+        // Statement text up to the cursor (may span lines) decides table vs column context
+        const fullSql = model.getValue();
+        const cursorOffset = model.getOffsetAt(position);
+        const stmtStart = fullSql.lastIndexOf(';', cursorOffset - 1) + 1;
+        const context = sqlCompletionContext(fullSql.slice(stmtStart, cursorOffset));
+
         // --- Table autocomplete after FROM / JOIN — inserts full jinja snippet ---
-        // Matches: "from ", "join ", "from ord", "join ord", etc.
-        const tableTrigger = /(?:from|join)\s+\w*$/i.test(linePrefix);
-        if (tableTrigger) {
+        if (context === 'table') {
           const typed = word.word; // partial text already typed (may be empty)
           const refable = graph.nodes.filter((n) => ['model', 'seed', 'snapshot'].includes(n.resource_type));
           const sources = graph.nodes.filter((n) => n.resource_type === 'source');
@@ -739,12 +770,8 @@ export default function WorkspacePage() {
           return { suggestions };
         }
 
-        // --- Column names — after SELECT / WHERE / ON / AND / OR / BY / , / . ---
-        const colTrigger =
-          /(?:select|where|on|and|or|by)\s+\w*$/i.test(linePrefix) ||
-          /,\s*\w*$/.test(linePrefix) ||
-          /\.\w*$/.test(linePrefix);
-        if (colTrigger) {
+        // --- Column names — after SELECT / DISTINCT / WHERE / `(` / `,` / `.` / operators, etc. ---
+        if (context === 'column') {
           const typed = word.word;
           const refNames = referencedNames();
           const scopedNodes = refNames.size > 0

@@ -11,6 +11,7 @@ import { registerMetricNoteAction } from './metricNoteAction';
 import { registerUnitTestAction } from './unitTestAction';
 import { findTestLineInYaml, findYamlTargetRange, type YamlTarget } from './yamlTarget';
 import { flashRange } from './flashRange';
+import { sqlCompletionContext } from '../../lib/sqlCompletionContext';
 
 type ViewTab = 'code' | 'compiled';
 
@@ -349,7 +350,7 @@ export function ViewPane({
               // SQL autocomplete for ref/source/column names
               completionDisposableRef.current?.dispose();
               completionDisposableRef.current = monacoInstance.languages.registerCompletionItemProvider('sql', {
-                triggerCharacters: ["'", '"', '.', ' ', ','],
+                triggerCharacters: ["'", '"', '.', ' ', ',', '(', '\n'],
                 provideCompletionItems(model: MonacoEditor.editor.ITextModel, position: MonacoEditor.Position) {
                   const graph = graphRef.current;
                   if (!graph) return { suggestions: [] };
@@ -476,8 +477,13 @@ export function ViewPane({
                     return { suggestions };
                   }
 
-                  const tableTrigger = /(?:from|join)\s+\w*$/i.test(linePrefix);
-                  if (tableTrigger) {
+                  // Statement text up to the cursor (may span lines) decides table vs column context
+                  const fullSql = model.getValue();
+                  const cursorOffset = model.getOffsetAt(position);
+                  const stmtStart = fullSql.lastIndexOf(';', cursorOffset - 1) + 1;
+                  const context = sqlCompletionContext(fullSql.slice(stmtStart, cursorOffset));
+
+                  if (context === 'table') {
                     const typed = word.word;
                     const refable = graph.nodes.filter((n) => ['model', 'seed', 'snapshot'].includes(n.resource_type));
                     const sources = graph.nodes.filter((n) => n.resource_type === 'source');
@@ -513,11 +519,7 @@ export function ViewPane({
                     return { suggestions };
                   }
 
-                  const colTrigger =
-                    /(?:select|where|on|and|or|by)\s+\w*$/i.test(linePrefix) ||
-                    /,\s*\w*$/.test(linePrefix) ||
-                    /\.\w*$/.test(linePrefix);
-                  if (colTrigger) {
+                  if (context === 'column') {
                     const typed = word.word;
                     const refNames = referencedNames();
                     const scopedNodes = refNames.size > 0

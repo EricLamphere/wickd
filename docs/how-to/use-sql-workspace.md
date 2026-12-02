@@ -30,7 +30,7 @@ Jinja expressions (`{{ ref('my_model') }}`, `{{ var('x') }}`, `{% if ... %}`) ar
 
 **Keyboard shortcuts:**
 - `Cmd+S` (Mac) / `Ctrl+S` (Windows/Linux) — save the current file
-- `Cmd+Enter` / `Ctrl+Enter` — run the query
+- `Cmd+Enter` / `Ctrl+Enter` — run the query under the cursor (or the selection)
 - **Format** button — pretty-prints the SQL (Jinja-aware; preserves `{{ }}` blocks)
 
 ---
@@ -45,7 +45,7 @@ The editor provides context-aware completions sourced from the project's `manife
 | `{{ source('schema',` | Source table names for the typed schema |
 | `{{ source('` | All source schema names |
 | `FROM ` / `JOIN ` | Models as `{{ ref('...') }}` and sources as `{{ source('...', '...') }}` |
-| After `SELECT`, `WHERE`, `ON`, column position | Column names, scoped to models referenced in the current SQL statement |
+| After `SELECT`, `DISTINCT`, `WHERE`, `ON`, `HAVING`, `CASE`/`WHEN`/`THEN`, `IN`, a function's `(`, a comma, a dot or an operator (also across lines) | Column names, scoped to models referenced in the current SQL statement |
 
 Suggestions are prefix-filtered and ranked (exact match first, then alphabetical). Trigger autocomplete manually with `Ctrl+Space`.
 
@@ -61,7 +61,7 @@ This works the same way as the cmd+click navigation in the File Explorer editor.
 
 ## Running a Query
 
-Click **Run** or press `Cmd+Enter`. The backend calls `dbt show --inline "<sql>" --limit <n>`. Results appear in the right pane with a row count and timestamp.
+Click **Run** or press `Cmd+Enter`. Only the query under the cursor runs: queries are separated by `;` (semicolons inside quotes, comments and Jinja don't count). Select text to run exactly the selection instead. Thin bars between the line numbers and the code show what's going on: a gray bar follows the cursor over the query Run will execute (or the selected lines), and the query you last ran gets a blue bar while it runs, then green if it succeeded or red if it failed. The colored bar stays on that query when you move elsewhere and takes priority over the gray one; editing inside that query clears it. The backend calls `dbt show --inline "<sql>" --limit <n>`. Results appear in the right pane with a row count and timestamp.
 
 - Default limit: 100 rows (configurable up to 5000 by including a `LIMIT` clause in your SQL)
 - If your SQL ends with `LIMIT <n>`, that value is used and the default is ignored

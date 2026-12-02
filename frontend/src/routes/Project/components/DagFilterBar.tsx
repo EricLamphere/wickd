@@ -4,7 +4,8 @@ import { X, FlaskConical, Lock, Download, Timer } from 'lucide-react';
 import type { GraphDto } from '../../../lib/api';
 import { type FilterState, emptyFilter, isFilterActive, getAvailableFilters } from '../lib/dagFilter';
 import { ProFeatureButton } from '../../../components/ProFeatureButton';
-import { FilterDropdown } from './FilterDropdown';
+import { DagFiltersMenu } from './DagFiltersMenu';
+import { DagOverlaysMenu, type DagOverlay } from './DagOverlaysMenu';
 import type { LineageAction } from '../lib/columnLineageState';
 
 interface DagFilterBarProps {
@@ -65,6 +66,17 @@ export default function DagFilterBar({
   const set = <K extends keyof FilterState>(key: K, value: FilterState[K]) =>
     onChange({ ...filter, [key]: value });
 
+  const overlays: DagOverlay[] = [
+    ...(onToggleCoverage ? [{
+      key: 'coverage', label: 'Coverage', icon: <FlaskConical size={12} className="text-emerald-400" />,
+      title: 'Column-level test coverage', active: !!coverageOverlay, onToggle: onToggleCoverage,
+    }] : []),
+    ...(onToggleDurations ? [{
+      key: 'durations', label: 'Durations', icon: <Timer size={12} className="text-orange-400" />,
+      title: 'Median run time (from run history)', active: !!durationOverlay, onToggle: onToggleDurations,
+    }] : []),
+  ];
+
   return (
     <div className="flex items-center gap-2 px-4 py-2 bg-surface-panel border-b border-gray-800 flex-wrap">
       <PageTitle page="dag" />
@@ -78,67 +90,13 @@ export default function DagFilterBar({
         className="flex-1 min-w-[180px] bg-surface-elevated border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
       />
 
-      {/* Dropdown filters */}
-      <FilterDropdown
-        label="Type"
-        options={available.resourceTypes}
-        selected={filter.resourceTypes}
-        onChange={(v) => set('resourceTypes', v)}
+      <DagFiltersMenu
+        filter={filter}
+        available={available}
+        onChange={onChange}
         closeSignal={closeDropdownsSignal}
       />
-      <FilterDropdown
-        label="Materialization"
-        options={available.materializations}
-        selected={filter.materializations}
-        onChange={(v) => set('materializations', v)}
-        closeSignal={closeDropdownsSignal}
-      />
-      <FilterDropdown
-        label="Tag"
-        options={available.tags}
-        selected={filter.tags}
-        onChange={(v) => set('tags', v)}
-        closeSignal={closeDropdownsSignal}
-      />
-      <FilterDropdown
-        label="Status"
-        options={available.statuses}
-        selected={filter.statuses}
-        onChange={(v) => set('statuses', v)}
-        closeSignal={closeDropdownsSignal}
-      />
-
-      {/* Coverage overlay toggle */}
-      {onToggleCoverage && (
-        <button
-          onClick={onToggleCoverage}
-          title="Toggle column-level test coverage overlay"
-          className={`flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border transition-colors shrink-0 ${
-            coverageOverlay
-              ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
-              : 'bg-surface-elevated border-gray-700 text-gray-400 hover:border-gray-600 hover:text-gray-300'
-          }`}
-        >
-          <FlaskConical size={12} />
-          Coverage
-        </button>
-      )}
-
-      {/* Durations overlay toggle */}
-      {onToggleDurations && (
-        <button
-          onClick={onToggleDurations}
-          title="Toggle median run time overlay (from run history)"
-          className={`flex items-center gap-1 px-2.5 py-1.5 text-xs rounded border transition-colors shrink-0 ${
-            durationOverlay
-              ? 'bg-orange-600/20 border-orange-500 text-orange-300'
-              : 'bg-surface-elevated border-gray-700 text-gray-400 hover:border-gray-600 hover:text-gray-300'
-          }`}
-        >
-          <Timer size={12} />
-          Durations
-        </button>
-      )}
+      <DagOverlaysMenu overlays={overlays} closeSignal={closeDropdownsSignal} />
 
       {/* Clear */}
       {anyActive && (

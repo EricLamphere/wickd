@@ -92,6 +92,24 @@ export function getAvailableFilters(graph: GraphDto): AvailableFilters {
   };
 }
 
+/** How many of `selected` are among `options` (a default can select a type the project doesn't have). */
+export function countSelected(selected: ReadonlySet<string>, options: readonly string[]): number {
+  return options.reduce((n, o) => (selected.has(o) ? n + 1 : n), 0);
+}
+
+/** Facet filters shown in the DAG's Filters menu, in display order. */
+export const FILTER_FACETS = [
+  { key: 'resourceTypes', label: 'Type' },
+  { key: 'materializations', label: 'Materialization' },
+  { key: 'tags', label: 'Tag' },
+  { key: 'statuses', label: 'Status' },
+] as const satisfies readonly { key: keyof AvailableFilters & keyof FilterState; label: string }[];
+
+/** Selected facet values that exist in the graph, summed over every facet. */
+export function activeFacetCount(f: FilterState, available: AvailableFilters): number {
+  return FILTER_FACETS.reduce((n, { key }) => n + countSelected(f[key], available[key]), 0);
+}
+
 function buildAdjacency(edges: Edge[]): {
   bySource: Map<string, Set<string>>;
   byTarget: Map<string, Set<string>>;

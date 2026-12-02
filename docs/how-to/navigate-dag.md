@@ -53,7 +53,7 @@ The URL tracks the selected node as you click around, so the header's back/forwa
 
 ## Using the filter bar
 
-The filter bar sits above the DAG. It has a text selector field and dropdown pills.
+The filter bar sits above the DAG. It has a text selector field and two menus: **Filters** and **Overlays**.
 
 ### Text selector
 
@@ -75,19 +75,19 @@ The text field uses dbt-style selector syntax:
 
 Space-separated tokens are **unioned** — `+my_model my_other_model` shows ancestors of `my_model` plus `my_other_model`.
 
-### Dropdown filters
+### Filters menu
 
-Four dropdown pills let you filter by:
+Click **Filters** to open a menu with one bar per filter; click a bar to expand its options (several can be open at once, and **Clear** on a bar empties it). The button's badge counts the selected values that exist in the project, so a default type the project doesn't have (e.g. exposure) isn't counted:
 - **Type** — model, source, seed, snapshot, test, and (for projects with a semantic layer) semantic_model, metric, saved_query. Semantic nodes are hidden by default; opening one from Docs or search turns them on. See [Use the semantic layer](semantic-layer.md)
 - **Materialization** — table, view, incremental, ephemeral
 - **Tag** — any tag defined in schema.yml
 - **Status** — idle, running, success, error, warn, stale
 
-Filters within a dropdown are **OR** (any match). Filters between dropdowns are **AND** (all must match). This means "Type: model AND Status: error" shows only failed models.
+Values within a filter are **OR** (any match). Different filters are **AND** (all must match). This means "Type: model AND Status: error" shows only failed models.
 
 ### Test coverage overlay
 
-Click the **Coverage** button (beaker icon) in the filter bar to toggle an optional overlay showing per-column test coverage.
+Open **Overlays** and check **Coverage** (beaker icon) to toggle an optional overlay showing per-column test coverage.
 
 When the overlay is active:
 - **Model headers** display a badge showing the percentage of schema-defined columns with at least one test:
@@ -107,7 +107,7 @@ Coverage data is derived client-side from the full DAG (not filtered) — the ov
 
 ### Durations overlay
 
-Click **Durations** (timer icon) to badge each node with its median successful run time from run history, colored by how it ranks against nodes of the same type (models vs models, tests vs tests, seeds vs seeds): green (fastest half), yellow (top 50%), orange (top 20%), red (top 5%). Nodes under a second are never marked slow, and nodes that haven't run yet get no badge. The overlay refreshes after every run; the toggle is remembered for the session. See [Analyze run performance](analyze-run-performance.md).
+Check **Durations** (timer icon) under **Overlays** to badge each node with its median successful run time from run history, colored by how it ranks against nodes of the same type (models vs models, tests vs tests, seeds vs seeds): green (fastest half), yellow (top 50%), orange (top 20%), red (top 5%). Nodes under a second are never marked slow, and nodes that haven't run yet get no badge. The overlay refreshes after every run; the toggle is remembered for the session. See [Analyze run performance](analyze-run-performance.md).
 
 ### Column-level lineage
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { countSelected } from '../lib/dagFilter';
 
 /** Multi-select checkbox dropdown used by the DAG filter bars (main DAG + bottom-pane Node DAG) and Run History. */
 interface FilterDropdownProps {
@@ -35,7 +36,8 @@ export function FilterDropdown({
 
   if (options.length === 0) return null;
 
-  const count = selected.size;
+  // Only values offered here: a default may select one the data doesn't have.
+  const count = countSelected(selected, options);
 
   const toggle = (opt: string) => {
     if (single) {
@@ -59,7 +61,7 @@ export function FilterDropdown({
             : 'bg-surface-elevated border-gray-700 text-gray-400 hover:border-gray-600 hover:text-gray-300'
         }`}
       >
-        {single && count > 0 ? `${label}: ${optionLabel([...selected][0])}` : label}
+        {single && count > 0 ? `${label}: ${optionLabel(options.find((o) => selected.has(o))!)}` : label}
         {!single && count > 0 && (
           <span className="ml-0.5 bg-brand-500 text-white rounded-full px-1 text-[10px] leading-none py-0.5">
             {count}

@@ -15,9 +15,10 @@ import { PageTitle } from '../components/PageHeader';
 import { TreeItem } from './TreeItem';
 import { DatabaseExplorer } from './DatabaseExplorer';
 import type { ContextMenuState, QueryResult, RenameState, TreeNode } from './types';
-import { updateNode } from './types';
+import { findNodePath, updateNode } from './types';
 import { alertError, confirmDialog, promptDialog } from '../../../lib/dialogs';
-import { CONTENT_KEY, EXPANDED_KEY, OPEN_KEY, RESULTS_KEY, TAB_KEY } from './sessionKeys';
+import { CONTENT_KEY, EXPANDED_KEY, RESULTS_KEY, TAB_KEY } from './sessionKeys';
+import { firstFile, nextUntitledName, readOpenFile, rememberOpenFile } from './openFile';
 
 /** How long "Saved ✓" shows after a save. */
 const SAVED_FLASH_MS = 2000;
@@ -26,6 +27,9 @@ const MIN_RESULTS_WIDTH = 200;
 const DEFAULT_RESULTS_WIDTH = 360;
 const MAX_RESULTS_WIDTH = 1200;
 const COLLAPSE_THRESHOLD = 80;
+
+// Same as the Files page: Enter renames on macOS (F2 everywhere), opens elsewhere
+const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
 
 type EditorTab = 'code' | 'compiled';
 
@@ -52,11 +56,6 @@ function fileNodeToTree(node: FileNode): TreeNode {
     expanded: false,
     children: node.children?.map(fileNodeToTree),
   };
-}
-
-function ensureSqlExtension(name: string): string {
-  const trimmed = name.trim();
-  return trimmed.endsWith('.sql') ? trimmed : `${trimmed}.sql`;
 }
 
 export default function WorkspacePage() {
@@ -107,9 +106,15 @@ export default function WorkspacePage() {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [filter, setFilter] = useState('');
 
-  // New file modal state
-  const [newFileModal, setNewFileModal] = useState<{ dirPath: string } | null>(null);
-  const [newFileName, setNewFileName] = useState('');
+  const [treeLoaded, setTreeLoaded] = useState(false);
+  /** The tree item last clicked (follows the open file); Enter / F2 renames it. */
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const treeListRef = useRef<HTMLDivElement>(null);
+  const renamingRef = useRef(false);
+  /** Files that failed to load this visit, never auto-opened again. */
+  const failedPathsRef = useRef<ReadonlySet<string>>(new Set());
+  /** Focus the editor when it mounts (a file just created with +). */
+  const focusOnMountRef = useRef(false);
 
   // Editor state
   const [activeTab, setActiveTab] = useState<EditorTab>('code');
@@ -163,7 +168,7 @@ export default function WorkspacePage() {
 
   // Restore session state
   useEffect(() => {
-    const savedPath = sessionStorage.getItem(OPEN_KEY(id));
+    const savedPath = readOpenFile(id);
     if (savedPath) setOpenPath(savedPath);
 
     const savedTab = sessionStorage.getItem(TAB_KEY(id)) as EditorTab | null;
@@ -187,9 +192,16 @@ export default function WorkspacePage() {
   // Load tree when workspace path is known
   useEffect(() => {
     if (!wsRelPath) return;
+    let current = true;
+    setTreeLoaded(false);
     api.files.list(id, wsRelPath).then((nodes) => {
+      if (!current) return;
       setTree(nodes.map(fileNodeToTree));
-    }).catch(() => {});
+      setTreeLoaded(true);
+    }).catch((err) => {
+      console.error('Failed to list workspace files', err);
+    });
+    return () => { current = false; };
   }, [id, wsRelPath]);
 
   // Load file content when openPath changes; reset compiled state
@@ -213,9 +225,11 @@ export default function WorkspacePage() {
       setLoadedPath(openPath);
     }).catch(() => {
       if (!current) return;
-      // a file that's gone: forget it rather than keep an empty editor around
+      // a file that's gone: forget it rather than keep an empty editor around (the first
+      // file opens instead; this one is skipped so a file that can't be read never loops)
+      failedPathsRef.current = new Set([...failedPathsRef.current, openPath]);
       setOpenPath(null);
-      try { sessionStorage.removeItem(OPEN_KEY(id)); } catch { /* storage unavailable */ }
+      rememberOpenFile(id, null);
     });
     return () => { current = false; };
   }, [id, openPath]);
@@ -287,10 +301,20 @@ export default function WorkspacePage() {
   const openFile = useCallback(async (path: string) => {
     setOpenPath(path);
     setActiveTab('code');
-    sessionStorage.setItem(OPEN_KEY(id), path);
+    rememberOpenFile(id, path);
     sessionStorage.setItem(TAB_KEY(id), 'code');
     setIsDirty(false);
   }, [id]);
+
+  useEffect(() => { setSelectedPath(openPath); }, [openPath]);
+
+  // Never land on an empty editor: with no file open (none remembered, or it's gone),
+  // open the first file in the tree.
+  useEffect(() => {
+    if (!treeLoaded || openPath) return;
+    const first = firstFile(tree, failedPathsRef.current);
+    if (first) openFile(first);
+  }, [treeLoaded, openPath, tree, openFile]);
 
   const handleToggle = useCallback(async (node: TreeNode, pathParts: string[]) => {
     if (!node.is_dir) return;
@@ -339,19 +363,17 @@ export default function WorkspacePage() {
     });
   }, [id, wsRelPath]);
 
-  const openNewFileModal = (dirPath: string) => {
-    setNewFileName('');
-    setNewFileModal({ dirPath });
-  };
-
-  const handleNewFileSubmit = async () => {
-    if (!newFileModal || !newFileName.trim()) return;
-    const name = ensureSqlExtension(newFileName.trim());
-    await api.files.newFile(id, name, newFileModal.dirPath, false);
-    await refreshDir(newFileModal.dirPath);
-    const newPath = `${newFileModal.dirPath}/${name}`;
-    setNewFileModal(null);
-    await openFile(newPath);
+  /** + : create "untitled.sql" (or "untitled N.sql") and drop straight into the editor; rename later. */
+  const handleNewFile = async (dirPath: string) => {
+    try {
+      const siblings = await api.files.list(id, dirPath);
+      const created = await api.files.newFile(id, nextUntitledName(siblings.map((n) => n.name)), dirPath, false);
+      await refreshDir(dirPath);
+      focusOnMountRef.current = true;
+      await openFile(created.path);
+    } catch (e) {
+      alertError(e);
+    }
   };
 
   const handleNewFolder = async (dirPath: string) => {
@@ -363,30 +385,66 @@ export default function WorkspacePage() {
 
   const handleDelete = async (node: TreeNode) => {
     if (!await confirmDialog(`Delete '${node.name}'?`, { confirmLabel: 'Delete', danger: true })) return;
-    if (openPath === node.path) {
+    try {
+      await api.files.delete(id, node.path);
+      const parentPath = node.path.includes('/') ? node.path.split('/').slice(0, -1).join('/') : wsRelPath;
+      await refreshDir(parentPath);
+    } catch (e) {
+      alertError(e);
+      return;
+    }
+    // Cleared after the tree refresh, so the next file to open is picked from what's left
+    if (openPath === node.path || (openPath?.startsWith(`${node.path}/`) ?? false)) {
       setOpenPath(null);
       setEditorContent('');
-      sessionStorage.removeItem(OPEN_KEY(id));
+      rememberOpenFile(id, null);
     }
-    await api.files.delete(id, node.path);
-    const parentPath = node.path.includes('/') ? node.path.split('/').slice(0, -1).join('/') : wsRelPath;
-    await refreshDir(parentPath);
   };
 
-  const handleRenameSubmit = async (newName: string) => {
-    if (!renameState) return;
-    if (newName !== renameState.currentName) {
-      await api.files.rename(id, renameState.path, newName);
-      const parentPath = renameState.path.includes('/')
-        ? renameState.path.split('/').slice(0, -1).join('/')
-        : wsRelPath;
-      await refreshDir(parentPath);
-      if (openPath === renameState.path) {
-        const newPath = renameState.path.replace(/[^/]+$/, newName);
-        await openFile(newPath);
+  const handleRenameSubmit = async (newName: string, byKey = false) => {
+    // Enter submits, then the input's blur would submit again
+    if (!renameState || renamingRef.current) return;
+    renamingRef.current = true;
+    const { path, currentName } = renameState;
+    const trimmed = newName.trim();
+    try {
+      if (trimmed && trimmed !== currentName) {
+        await api.files.rename(id, path, trimmed);
+        const parentPath = path.includes('/') ? path.split('/').slice(0, -1).join('/') : wsRelPath;
+        await refreshDir(parentPath);
+        const newPath = path.replace(/[^/]+$/, trimmed);
+        if (openPath === path) await openFile(newPath);
+        setSelectedPath(newPath);
       }
+    } catch (e) {
+      alertError(e);
+    } finally {
+      renamingRef.current = false;
+      setRenameState(null);
+      // finished from the keyboard: the tree keeps focus, so Enter renames again
+      if (byKey) requestAnimationFrame(() => treeListRef.current?.focus());
     }
-    setRenameState(null);
+  };
+
+  const handleSelect = useCallback((node: TreeNode) => {
+    setSelectedPath(node.path);
+    // WKWebView doesn't focus a clicked button: focus the tree so its keys work
+    treeListRef.current?.focus();
+  }, []);
+
+  const handleTreeKeyDown = (e: React.KeyboardEvent) => {
+    if (renameState || !selectedPath || e.altKey) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const found = findNodePath(visibleTree, selectedPath);
+    if (!found) return;
+    if (e.key === 'F2' || (e.key === 'Enter' && IS_MAC && !mod)) {
+      e.preventDefault();
+      setRenameState({ path: found.node.path, currentName: found.node.name });
+    } else if (e.key === 'Enter' && !mod) {
+      e.preventDefault();
+      if (found.node.is_dir) handleToggle(found.node, found.pathParts);
+      else openFile(found.node.path);
+    }
   };
 
   const handleSave = async () => {
@@ -493,6 +551,10 @@ export default function WorkspacePage() {
 
   const handleEditorMount = useCallback((editor: NonNullable<typeof editorRef.current>, monaco: Monaco) => {
     editorRef.current = editor;
+    if (focusOnMountRef.current) {
+      focusOnMountRef.current = false;
+      editor.focus();
+    }
     bindEditorKey(editor, monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, 'Save file', () => handleSaveRef.current());
     bindEditorKey(editor, monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, 'Run query', () => handleRunRef.current());
 
@@ -845,7 +907,7 @@ export default function WorkspacePage() {
           <div className="flex items-center gap-1 px-2 py-2 border-b border-gray-800 shrink-0">
             <PageTitle page="workspace" className="flex-1 pl-1" />
             <button
-              onClick={() => openNewFileModal(wsRelPath)}
+              onClick={() => handleNewFile(wsRelPath)}
               title="New file"
               className="p-1 rounded text-gray-500 hover:text-gray-200 hover:bg-surface-elevated transition-colors"
             >
@@ -869,7 +931,12 @@ export default function WorkspacePage() {
             />
           </div>
           {/* Tree */}
-          <div className="flex-1 overflow-y-auto py-1">
+          <div
+            ref={treeListRef}
+            tabIndex={-1}
+            onKeyDown={handleTreeKeyDown}
+            className="flex-1 overflow-y-auto py-1 focus:outline-none"
+          >
             {tree.length === 0 ? (
               <p className="text-xs text-gray-600 italic px-3 py-2">No files yet. Click + to create one.</p>
             ) : (
@@ -882,6 +949,8 @@ export default function WorkspacePage() {
                   onToggle={handleToggle}
                   onOpen={openFile}
                   activePath={openPath}
+                  selectedPath={selectedPath}
+                  onSelect={handleSelect}
                   loadingPath={loadingPath}
                   onContextMenu={handleContextMenu}
                   renameState={renameState}
@@ -1193,7 +1262,7 @@ export default function WorkspacePage() {
           {contextMenu.node.is_dir && (
             <>
               <button
-                onClick={() => { openNewFileModal(contextMenu.node.path); setContextMenu(null); }}
+                onClick={() => { handleNewFile(contextMenu.node.path); setContextMenu(null); }}
                 className="w-full text-left px-3 py-1.5 text-gray-300 hover:bg-surface-panel transition-colors"
               >
                 New File
@@ -1219,54 +1288,6 @@ export default function WorkspacePage() {
           >
             Delete
           </button>
-        </div>
-      )}
-
-      {/* New file modal */}
-      {newFileModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" onClick={() => setNewFileModal(null)}>
-          <div
-            className="bg-surface-panel border border-gray-700 rounded-lg shadow-xl w-full max-w-sm mx-4 p-5 flex flex-col gap-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="text-sm font-semibold text-gray-100">New SQL file</h2>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-gray-400 font-medium">File name</label>
-              <input
-                type="text"
-                value={newFileName}
-                onChange={(e) => setNewFileName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleNewFileSubmit();
-                  if (e.key === 'Escape') setNewFileModal(null);
-                }}
-                placeholder="my_query"
-                autoFocus
-                className="bg-surface-elevated border border-gray-700 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              />
-              <p className="text-[11px] text-gray-600">
-                Saved as{' '}
-                <code className="font-mono text-gray-500">
-                  {wsRelPath}/{ensureSqlExtension(newFileName || 'my_query')}
-                </code>
-              </p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setNewFileModal(null)}
-                className="px-3 py-1.5 text-xs rounded text-gray-400 hover:text-gray-200 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleNewFileSubmit}
-                disabled={!newFileName.trim()}
-                className="px-3 py-1.5 text-xs rounded bg-brand-600 hover:bg-brand-500 text-white disabled:opacity-40 transition-colors"
-              >
-                Create
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>

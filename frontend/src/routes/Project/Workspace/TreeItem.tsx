@@ -9,18 +9,23 @@ interface TreeItemProps {
   onToggle: (node: TreeNode, pathParts: string[]) => void;
   onOpen: (path: string) => void;
   activePath: string | null;
+  /** The clicked item (Enter / F2 renames it); highlighted when it isn't the open file. */
+  selectedPath: string | null;
+  onSelect: (node: TreeNode) => void;
   loadingPath: string | null;
   onContextMenu: (e: React.MouseEvent, node: TreeNode, pathParts: string[]) => void;
   renameState: RenameState | null;
-  onRenameSubmit: (newName: string) => void;
+  /** byKey: finished with Enter / Escape (the tree takes focus back), not by clicking away. */
+  onRenameSubmit: (newName: string, byKey?: boolean) => void;
 }
 
 export function TreeItem({
-  node, depth, pathParts, onToggle, onOpen, activePath, loadingPath,
+  node, depth, pathParts, onToggle, onOpen, activePath, selectedPath, onSelect, loadingPath,
   onContextMenu, renameState, onRenameSubmit,
 }: TreeItemProps) {
   const indent = depth * 12 + 8;
   const isActive = node.path === activePath;
+  const isSelected = !isActive && node.path === selectedPath;
   const isLoading = node.path === loadingPath;
   const isRenaming = renameState?.path === node.path;
   const [renameValue, setRenameValue] = useState('');
@@ -35,6 +40,7 @@ export function TreeItem({
 
   const handleClick = () => {
     if (isRenaming) return;
+    onSelect(node);
     if (node.is_dir) {
       onToggle(node, pathParts);
     } else {
@@ -57,8 +63,10 @@ export function TreeItem({
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') onRenameSubmit(renameValue);
-              if (e.key === 'Escape') onRenameSubmit(node.name);
+              if (e.key === 'Enter') onRenameSubmit(renameValue, true);
+              if (e.key === 'Escape') onRenameSubmit(node.name, true);
+              // keep Enter / Escape away from the tree's own key handler
+              if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
             }}
             onBlur={() => onRenameSubmit(renameValue)}
             className="flex-1 bg-surface-elevated border border-brand-500 rounded px-1 py-0 text-xs text-gray-100 focus:outline-none"
@@ -70,7 +78,9 @@ export function TreeItem({
           onClick={handleClick}
           onContextMenu={(e) => onContextMenu(e, node, pathParts)}
           className={`w-full flex items-center gap-1.5 py-[3px] pr-2 text-left text-xs transition-colors rounded-sm
-            ${isActive ? 'bg-brand-900/50 text-brand-300' : 'text-gray-400 hover:bg-surface-elevated/60 hover:text-gray-200'}`}
+            ${isActive ? 'bg-brand-900/50 text-brand-300'
+              : isSelected ? 'bg-surface-elevated text-gray-200'
+              : 'text-gray-400 hover:bg-surface-elevated/60 hover:text-gray-200'}`}
           style={{ paddingLeft: indent }}
         >
           {node.is_dir ? (
@@ -101,6 +111,8 @@ export function TreeItem({
             onToggle={onToggle}
             onOpen={onOpen}
             activePath={activePath}
+            selectedPath={selectedPath}
+            onSelect={onSelect}
             loadingPath={loadingPath}
             onContextMenu={onContextMenu}
             renameState={renameState}

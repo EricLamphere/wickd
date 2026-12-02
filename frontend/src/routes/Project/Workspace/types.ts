@@ -51,3 +51,18 @@ export function updateNode(
     return { ...n, children: updateNode(n.children ?? [], rest, fn) };
   });
 }
+
+/** The node at `path` and its index path (as TreeItem's pathParts), or null. */
+export function findNodePath(
+  nodes: TreeNode[],
+  path: string,
+  parents: string[] = [],
+): { node: TreeNode; pathParts: string[] } | null {
+  for (const [i, n] of nodes.entries()) {
+    const pathParts = [...parents, String(i)];
+    if (n.path === path) return { node: n, pathParts };
+    const nested = n.children ? findNodePath(n.children, path, pathParts) : null;
+    if (nested) return nested;
+  }
+  return null;
+}

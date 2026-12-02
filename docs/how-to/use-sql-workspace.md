@@ -20,7 +20,11 @@ The page has three resizable panels:
 
 ## Writing SQL
 
-Open or create a `.sql` file in the file tree. The editor supports full SQL syntax highlighting, bracket colorization, and auto-indent.
+Open or create a `.sql` file in the file tree. **+** (or **New file** on a folder's right-click menu) creates `untitled.sql` — then `untitled 2.sql`, `untitled 3.sql`, … — and puts the cursor in the editor, so you can start typing right away; rename it later: click it in the tree and press **Enter** (macOS) or **F2**, the same as on the Files page, or use the right-click menu. **Enter** saves the new name and **Escape** cancels. On Windows/Linux, **Enter** opens the clicked file or folder.
+
+The page always opens on a file: the one you had open last time (remembered per project, also after restarting wickd), or, when there isn't one or it's gone, the first file in the tree.
+
+The editor supports full SQL syntax highlighting, bracket colorization, and auto-indent.
 
 Jinja expressions (`{{ ref('my_model') }}`, `{{ var('x') }}`, `{% if ... %}`) are supported — the compile step resolves them using dbt's templating engine.
 

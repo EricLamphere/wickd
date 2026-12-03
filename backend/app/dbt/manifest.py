@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from app.dbt.node_config import fqn_of, selectable_config, yaml_selectors
 from app.dbt.semantic_nodes import SEMANTIC_SECTIONS, semantic_info
 from app.logging_setup import get_logger
 
@@ -16,6 +17,9 @@ class ColumnInfo:
     data_type: str
     # constraint types declared on the column (not_null, unique, primary_key, …)
     constraints: tuple[str, ...] = ()
+    # where the column comes from: "manifest" (in the schema YAML), "catalog" (only in the
+    # warehouse, from catalog.json) or "lineage" (only in compiled SQL, Pro column lineage)
+    source: str = "manifest"
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,10 @@ class ModelNode:
     version: str | None = None
     latest_version: str | None = None
     access: str | None = None
+    # for dbt selector methods (fqn, package:, config.*, group:): see app/dbt/node_config.py
+    fqn: tuple[str, ...] = ()
+    package_name: str | None = None
+    config: dict[str, Any] = field(default_factory=dict, hash=False, compare=False)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -64,7 +72,7 @@ class ModelNode:
             "source_name": self.source_name,
             "columns": [
                 {"name": c.name, "description": c.description, "data_type": c.data_type,
-                 "constraints": list(c.constraints)}
+                 "constraints": list(c.constraints), "source": c.source}
                 for c in self.columns
             ],
             "test_metadata_name": self.test_metadata_name,
@@ -78,6 +86,9 @@ class ModelNode:
             "version": self.version,
             "latest_version": self.latest_version,
             "access": self.access,
+            "fqn": list(self.fqn),
+            "package_name": self.package_name,
+            "config": self.config,
         }
 
 
@@ -104,6 +115,9 @@ class Manifest:
     nodes: tuple[ModelNode, ...]
     parents: dict[str, tuple[str, ...]]  # unique_id -> parent unique_ids
     unit_tests: tuple[UnitTestRef, ...] = ()
+    # the root project's name (dbt's `package:this`) and YAML selectors (selectors.yml)
+    project_name: str | None = None
+    selectors: dict[str, Any] = field(default_factory=dict, hash=False, compare=False)
 
     def edges(self) -> list[tuple[str, str]]:
         pairs: list[tuple[str, str]] = []
@@ -178,6 +192,9 @@ def _extract_node(
         version=_version(raw.get("version")) if resource_type == "model" else None,
         latest_version=_version(raw.get("latest_version")) if resource_type == "model" else None,
         access=raw.get("access") if resource_type == "model" and isinstance(raw.get("access"), str) else None,
+        fqn=fqn_of(raw),
+        package_name=raw.get("package_name") if isinstance(raw.get("package_name"), str) else None,
+        config=selectable_config(config),
     )
 
 
@@ -234,6 +251,9 @@ def _extract_semantic_nodes(raw_section: Any, resource_type: str) -> list[ModelN
             raw_sql=None,
             label=raw.get("label") or None,
             semantic=info,
+            fqn=fqn_of(raw),
+            package_name=raw.get("package_name") if isinstance(raw.get("package_name"), str) else None,
+            config=selectable_config(config),
         ))
     return nodes
 
@@ -278,8 +298,11 @@ def load_manifest(manifest_path: Path) -> Manifest | None:
             if isinstance(parent_list, list):
                 parents[child] = tuple(p for p in parent_list if isinstance(p, str))
 
+    metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
     return Manifest(
         nodes=tuple(nodes),
         parents=parents,
         unit_tests=_extract_unit_tests(data.get("unit_tests")),
+        project_name=metadata.get("project_name") if isinstance(metadata.get("project_name"), str) else None,
+        selectors=yaml_selectors(data.get("selectors")),
     )

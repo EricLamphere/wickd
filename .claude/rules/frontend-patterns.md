@@ -74,6 +74,9 @@ When handling SSE events, invalidate the relevant query:
 | `column_lineage_finished`, `graph_changed`, `files_changed`, `ai_proposal_updated` | `['propagate-preview', projectId]`, `['tag-flow', projectId]` (lineage propagation, `components/propagation/`) |
 | `column_lineage_started`, `column_lineage_finished`, `graph_changed` (cheap: re-checks staleness, never rescans) | `['column-lineage', projectId]`, `['column-lineage-status', projectId]` (`routes/Project/lib/useColumnLineageData.ts`, DAG `Models.tsx`) |
 | `column_lineage_finished`, `graph_changed`, `files_changed`, `ai_proposal_updated` | `['test-gaps', projectId]` (Health Test Gaps, `components/health/useTestGaps.ts`) |
+| `docs_generated`, `column_lineage_finished` (undocumented columns come from catalog.json and, Pro, the lineage snapshot) | `['models', projectId]` (DAG graph, `Models.tsx`) |
+| `graph_changed` (never on a timer: each run is a `dbt ls`) | `['dag-dbt-select', projectId]` (DAG selector bar's `state:` answer, `lib/useDagSelection.ts`) |
+| none (keyed by query; debounced) | `['node-search', projectId \| 'all', q]` (home search, project home search bar; `lib/useNodeSearch.ts`) |
 | `statuses_changed` | `['run-analysis', projectId]`, `['performance', projectId]` (Run History, `RunHistory/index.tsx`), `['node-durations', projectId]` (DAG Durations overlay, `lib/useDurationOverlay.ts`) |
 
 | `semantic_check_started`, `semantic_check_finished` | `['semantic-check-latest', projectId]`, `['health-summary', projectId]` (`components/semantic/useSemantic.ts`, `components/health/useHealth.ts`) |

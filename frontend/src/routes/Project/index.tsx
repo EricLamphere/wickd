@@ -17,6 +17,7 @@ import {
 } from './components/SidePane/PropertiesTab';
 import { QuickRunBar, type RunKind } from './components/QuickRunBar';
 import { DbtCommandRow } from './components/DbtCommandRow';
+import { ProjectSearchBar } from './components/ProjectSearchBar';
 import { CommandBadge } from './components/CommandBadge';
 import { resourceColor, resourceIcon } from './lib/resourceTypeStyle';
 import { alertDialog } from '../../lib/dialogs';
@@ -281,6 +282,8 @@ export default function ProjectHome() {
       <NavRail projectId={id} current="home" />
       <div className="flex-1 overflow-auto">
         <div className="p-6 pb-12 max-w-4xl mx-auto w-full">
+
+          <ProjectSearchBar projectId={id} onOpen={navigate} />
 
           {/* Header tile */}
           <div className="bg-surface-panel border border-gray-800 rounded-xl mb-6 w-full flex">

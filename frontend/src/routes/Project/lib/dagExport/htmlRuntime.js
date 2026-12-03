@@ -1,6 +1,7 @@
 // Runtime for wickd's interactive HTML DAG export. Inlined verbatim into the exported file
-// (imported with ?raw) after dagre's browser bundle and htmlFilter.js, so it may use the
-// `dagre` and `wickdFilter` globals but nothing else: no modules, no frameworks, ES2018.
+// (imported with ?raw) after dagre's browser bundle, the wickdQuery bundle and htmlFilter.js, so it
+// may use the `dagre`, `wickdQuery` and `wickdFilter` globals but nothing else: no modules, no
+// frameworks, ES2018.
 (function () {
   'use strict';
 
@@ -22,8 +23,13 @@
   });
   var filterNodes = data.order.map(function (id) {
     var n = data.nodes[id];
-    return { id: id, name: n.name, type: n.type, materialized: n.materialized, tags: n.tags, status: n.status };
+    return {
+      id: id, name: n.name, type: n.type, materialized: n.materialized, tags: n.tags, status: n.status,
+      source_name: n.source_name, sel: n.sel,
+      columns: n.columns.map(function (c) { return { name: c }; }),
+    };
   });
+  var project = { projectName: data.projectName, selectors: data.selectors };
 
   // ── state ───────────────────────────────────────────────────────────────
   var filter = copyFilter(data.initialFilter);
@@ -35,12 +41,12 @@
   var bounds = { x: 0, y: 0, width: 1, height: 1 };
 
   function copyFilter(f) {
-    var out = { selector: f.selector };
+    var out = { selector: f.selector, search: f.search || '' };
     FILTER_KEYS.forEach(function (k) { out[k] = f[k].slice(); });
     return out;
   }
   function filterKey(f) {
-    return JSON.stringify([f.selector.trim()].concat(FILTER_KEYS.map(function (k) { return f[k].slice().sort(); })));
+    return JSON.stringify([f.selector.trim(), (f.search || '').trim()].concat(FILTER_KEYS.map(function (k) { return f[k].slice().sort(); })));
   }
   var initialKey = filterKey(data.initialFilter);
 
@@ -81,7 +87,11 @@
   }
 
   function render() {
-    visible = wickdFilter.apply(filterNodes, data.edges, filter);
+    var result = wickdFilter.isActive(filter)
+      ? wickdFilter.run(filterNodes, data.edges, filter, project)
+      : { keep: wickdFilter.apply(filterNodes, data.edges, filter, project), error: null, notices: [] };
+    visible = result.keep;
+    showSelectorStatus(result);
     var ids = data.order.filter(function (id) { return visible[id]; });
     var edges = visibleEdges();
     pos = layout(ids, edges);
@@ -409,6 +419,35 @@
 
   // ── filter bar ──────────────────────────────────────────────────────────
   var selectorInput = document.getElementById('selector');
+  var queryInput = document.getElementById('query');
+  var selectorError = document.getElementById('selector-error');
+  var bars = { selector: selectorInput.parentNode, search: queryInput.parentNode };
+  var focusedBar = null;
+  var queryTimer = null;
+
+  // The focused bar is full width and the other collapses; unfocused, a lone filled bar stays wide
+  function layoutBars() {
+    var sizes = wickdQuery.barSizes({ focused: focusedBar, selector: selectorInput.value, search: queryInput.value });
+    Object.keys(bars).forEach(function (id) {
+      var input = id === 'selector' ? selectorInput : queryInput;
+      bars[id].setAttribute('data-size', sizes[id]);
+      if (!input.getAttribute('data-full')) input.setAttribute('data-full', input.placeholder);
+      input.placeholder = sizes[id] === 'mini' ? input.getAttribute('data-mini') : input.getAttribute('data-full');
+    });
+  }
+  [['selector', selectorInput], ['search', queryInput]].forEach(function (pair) {
+    pair[1].addEventListener('focus', function () { focusedBar = pair[0]; layoutBars(); });
+    pair[1].addEventListener('blur', function () { if (focusedBar === pair[0]) focusedBar = null; layoutBars(); });
+  });
+
+  function showSelectorStatus(result) {
+    var message = result.error || (result.notices && result.notices.length ? result.notices.join(' \u00b7 ') : '');
+    selectorError.hidden = !message;
+    selectorError.textContent = message;
+    selectorError.title = message;
+    selectorError.style.color = result.error ? '' : 'inherit';
+    bars.selector.classList.toggle('err', !!result.error);
+  }
   var dropdownHost = document.getElementById('dropdowns');
   var available = wickdFilter.available(filterNodes);
   var openMenu = null;
@@ -483,12 +522,23 @@
   function setFilter(f) {
     filter = copyFilter(f);
     selectorInput.value = filter.selector;
+    queryInput.value = filter.search;
+    layoutBars();
     closeMenu();
     renderDropdowns();
     render();
   }
 
   selectorInput.value = filter.selector;
+  queryInput.value = filter.search;
+  layoutBars();
+  queryInput.addEventListener('input', function () {
+    clearTimeout(queryTimer);
+    queryTimer = setTimeout(function () {
+      filter.search = queryInput.value;
+      render();
+    }, 150);
+  });
   selectorInput.addEventListener('input', function () {
     clearTimeout(selectorTimer);
     selectorTimer = setTimeout(function () {
@@ -497,7 +547,7 @@
     }, 200);
   });
   document.getElementById('clear').addEventListener('click', function () {
-    setFilter({ selector: '', resourceTypes: [], materializations: [], tags: [], statuses: [] });
+    setFilter({ selector: '', search: '', resourceTypes: [], materializations: [], tags: [], statuses: [] });
   });
   document.getElementById('reset').addEventListener('click', function () { setFilter(data.initialFilter); });
   document.addEventListener('click', closeMenu);

@@ -1,55 +1,18 @@
-// DAG filter for wickd's interactive HTML export: a dependency-free port of ../dagFilter.ts
-// (selector tokens + dropdown filters). Inlined into the export with ?raw; dagExport.test.ts
-// checks it against applyFilter() so the two can't drift apart.
-// Nodes are { id, name, type, materialized, tags, status }; edges are [source, target] pairs;
-// a filter is { selector, resourceTypes, materializations, tags, statuses } with string arrays.
+// DAG filter for wickd's interactive HTML export (plan 35). The selector bar and search bar run
+// the app's own code through the `wickdQuery` global (queryRuntime.ts, bundled with ?iife and
+// inlined before this file); only the Filters menu facets live here. dagExport.test.ts checks
+// it against the app's runFilter() so the two can't drift apart.
+// Nodes are { id, name, type, materialized, tags, status, source_name, columns: [{name}], sel };
+// `sel` holds the selector engine's fields. Edges are [source, target] pairs; a filter is
+// { selector, search, resourceTypes, materializations, tags, statuses } with string arrays.
 var wickdFilter = (function () {
   'use strict';
 
-  var BARE_TYPES = ['model', 'seed', 'snapshot', 'test', 'source', 'exposure', 'analysis'];
+  var NEEDS_DBT = 'state:, result: and source_status: selectors need dbt, so they don’t work in an exported page';
 
   function isActive(f) {
-    return f.selector.trim() !== '' || f.resourceTypes.length > 0 || f.materializations.length > 0
-      || f.tags.length > 0 || f.statuses.length > 0;
-  }
-
-  function parseToken(raw) {
-    var s = raw;
-    var upstream = s.charAt(0) === '+';
-    if (upstream) s = s.slice(1);
-    var downstream = s.charAt(s.length - 1) === '+';
-    if (downstream) s = s.slice(0, -1);
-    if (s.indexOf('tag:') === 0) return { up: upstream, down: downstream, kind: 'tag', value: s.slice(4).toLowerCase() };
-    if (s.indexOf('source:') === 0) return { up: upstream, down: downstream, kind: 'source', value: s.slice(7).toLowerCase() };
-    if (s.indexOf('resource_type:') === 0) {
-      return { up: upstream, down: downstream, kind: 'resource_type', value: s.slice(14).toLowerCase() };
-    }
-    if (BARE_TYPES.indexOf(s.toLowerCase()) >= 0) {
-      return { up: upstream, down: downstream, kind: 'resource_type', value: s.toLowerCase() };
-    }
-    return { up: upstream, down: downstream, kind: 'name', value: s.toLowerCase() };
-  }
-
-  function tokenMatches(token, n) {
-    if (token.kind === 'tag') {
-      return n.tags.some(function (t) { return t.toLowerCase().indexOf(token.value) >= 0; });
-    }
-    if (token.kind === 'source') return n.type === 'source' && n.name.toLowerCase().indexOf(token.value) >= 0;
-    if (token.kind === 'resource_type') return n.type.toLowerCase() === token.value;
-    return n.name.toLowerCase().indexOf(token.value) >= 0;
-  }
-
-  function expand(seeds, adjacency) {
-    var visited = {};
-    var queue = Object.keys(seeds);
-    queue.forEach(function (id) { visited[id] = true; });
-    while (queue.length) {
-      var id = queue.shift();
-      (adjacency[id] || []).forEach(function (next) {
-        if (!visited[next]) { visited[next] = true; queue.push(next); }
-      });
-    }
-    return visited;
+    return f.selector.trim() !== '' || (f.search || '').trim() !== '' || f.resourceTypes.length > 0
+      || f.materializations.length > 0 || f.tags.length > 0 || f.statuses.length > 0;
   }
 
   function matchesDropdowns(n, f) {
@@ -60,40 +23,59 @@ var wickdFilter = (function () {
     return true;
   }
 
-  /** Ids of the nodes the filter keeps, as a { id: true } map. */
-  function apply(nodes, edges, f) {
-    var keep = {};
-    if (!isActive(f)) {
-      nodes.forEach(function (n) { keep[n.id] = true; });
-      return keep;
+  var cache = { nodes: null, graph: null, searchable: null };
+  function prepared(nodes, edges, project) {
+    if (cache.nodes !== nodes) {
+      cache.nodes = nodes;
+      cache.graph = {
+        nodes: nodes.map(function (n) { return n.sel; }),
+        edges: edges,
+        projectName: (project && project.projectName) || null,
+        selectors: (project && project.selectors) || {},
+      };
+      cache.searchable = nodes.map(function (n) {
+        return { unique_id: n.id, name: n.name, resource_type: n.type, source_name: n.source_name || null, columns: n.columns || [] };
+      });
     }
-    var down = {};
-    var up = {};
-    edges.forEach(function (e) {
-      (down[e[0]] = down[e[0]] || []).push(e[1]);
-      (up[e[1]] = up[e[1]] || []).push(e[0]);
-    });
+    return cache;
+  }
 
-    var candidates = {};
+  /**
+   * Selector → search → Filters menu. Returns { keep: {id: true}, error, notices, matches }; a
+   * selector with an error (or one that needs dbt) filters nothing, as in the app.
+   */
+  function run(nodes, edges, f, project) {
+    var ready = prepared(nodes, edges, project);
+    var selected = null;
+    var error = null;
+    var notices = [];
     var selector = f.selector.trim();
     if (selector) {
-      selector.split(/\s+/).forEach(function (raw) {
-        if (!raw) return;
-        var token = parseToken(raw);
-        var seeds = {};
-        nodes.forEach(function (n) { if (tokenMatches(token, n)) seeds[n.id] = true; });
-        Object.keys(seeds).forEach(function (id) { candidates[id] = true; });
-        if (token.up) Object.keys(expand(seeds, up)).forEach(function (id) { candidates[id] = true; });
-        if (token.down) Object.keys(expand(seeds, down)).forEach(function (id) { candidates[id] = true; });
-      });
-    } else {
-      nodes.forEach(function (n) { candidates[n.id] = true; });
+      var result = wickdQuery.evaluateSelector(selector, ready.graph);
+      notices = result.notices;
+      if (result.error) error = result.error;
+      else if (result.needsDbt) error = NEEDS_DBT;
+      else selected = result.ids;
     }
-
+    var searching = (f.search || '').trim() !== '';
+    var matches = searching ? wickdQuery.searchGraph(ready.searchable, f.search) : null;
+    var keep = {};
     nodes.forEach(function (n) {
-      if (candidates[n.id] && matchesDropdowns(n, f)) keep[n.id] = true;
+      if (selected && !selected.has(n.id)) return;
+      if (matches && !matches.has(n.id)) return;
+      if (matchesDropdowns(n, f)) keep[n.id] = true;
     });
-    return keep;
+    return { keep: keep, error: error, notices: notices, matches: matches };
+  }
+
+  /** Ids of the nodes the filter keeps, as a { id: true } map. */
+  function apply(nodes, edges, f, project) {
+    if (!isActive(f)) {
+      var all = {};
+      nodes.forEach(function (n) { all[n.id] = true; });
+      return all;
+    }
+    return run(nodes, edges, f, project).keep;
   }
 
   /** Sorted option lists for the dropdowns ("idle" isn't offered as a status, as in the app). */
@@ -110,5 +92,5 @@ var wickdFilter = (function () {
     return out;
   }
 
-  return { apply: apply, available: available, isActive: isActive };
+  return { apply: apply, run: run, available: available, isActive: isActive };
 })();

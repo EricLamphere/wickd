@@ -4,23 +4,26 @@ Backs the home page search: "which project has fct_orders?" or "where is
 customer_id?". Each project's manifest.json is reduced to a small index
 (cached by mtime/size, like `summary.py`), so repeat searches never re-parse.
 Only projects that have been compiled (have a manifest) are searchable.
+
+Matching is fuzzy (app/projects/fuzzy.py, shared with the DAG's search bar) and covers
+undocumented columns too: the API adds them with with_undocumented() (plan 35).
 """
 
 import json
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Lock
 
 from app.logging_setup import get_logger
+from app.projects.fuzzy import COLUMN_OFFSET, match_tier
 
 log = get_logger(__name__)
 
 SEARCHABLE_NODE_TYPES = frozenset({"model", "seed", "snapshot"})
 MAX_DESCRIPTION = 160
 
-# Lower is better. Name matches always outrank column matches.
-_NAME_EXACT, _NAME_PREFIX, _NAME_SUBSTRING = 0, 1, 2
-_COLUMN_EXACT, _COLUMN_PREFIX, _COLUMN_SUBSTRING = 3, 4, 5
+MANIFEST = "manifest"
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,8 @@ class IndexedNode:
     description: str
     columns: tuple[str, ...]
     depends_on: tuple[str, ...] = ()
+    # undocumented columns: (name, source) with source "catalog" or "lineage"
+    extra_columns: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,8 @@ class SearchHit:
     original_file_path: str | None
     description: str
     matched_column: str | None  # None when the node's name matched
+    # where the matched column comes from: manifest (documented), catalog or lineage (undocumented)
+    matched_column_source: str | None = None
 
 
 def _str_or_none(value: object) -> str | None:
@@ -152,38 +159,51 @@ def manifest_index(project_path: Path) -> tuple[IndexedNode, ...] | None:
     return index
 
 
-def _text_score(text: str, q: str, exact: int, prefix: int, substring: int) -> int | None:
-    if text == q:
-        return exact
-    if text.startswith(q):
-        return prefix
-    if q in text:
-        return substring
-    return None
+def with_undocumented(
+    nodes: tuple[IndexedNode, ...],
+    catalog: Mapping[str, tuple[tuple[str, str], ...]] | None,
+    lineage: Mapping[str, tuple[str, ...]] | None,
+) -> tuple[IndexedNode, ...]:
+    """The index with each node's undocumented columns: from the catalog, or (Pro, only for
+    nodes the catalog lacks) from column lineage. Names compare case-insensitively."""
+    if not catalog and not lineage:
+        return nodes
+    out: list[IndexedNode] = []
+    for node in nodes:
+        if catalog and node.unique_id in catalog:
+            candidates = [(name, "catalog") for name, _ in catalog[node.unique_id]]
+        else:
+            candidates = [(name, "lineage") for name in (lineage or {}).get(node.unique_id, ())]
+        known = {c.lower() for c in node.columns}
+        extra: list[tuple[str, str]] = []
+        for name, source in candidates:
+            if name.lower() not in known:
+                known.add(name.lower())
+                extra.append((name, source))
+        out.append(replace(node, extra_columns=tuple(extra)) if extra else node)
+    return tuple(out)
 
 
-def _score(node: IndexedNode, q: str) -> tuple[int, str | None] | None:
-    """(score, matched column) for a lower-cased query, or None if the node doesn't match."""
-    name = node.name.lower()
+def _score(node: IndexedNode, q: str) -> tuple[int, str | None, str | None] | None:
+    """(score, matched column, its source) for a query, or None if the node doesn't match."""
     # A source also matches on its bare table name ("orders" for "raw.orders").
-    table = name.rsplit(".", 1)[-1] if node.resource_type == "source" else name
-    name_score = _text_score(table, q, _NAME_EXACT, _NAME_PREFIX, _NAME_SUBSTRING)
-    if name_score is None and table != name:
-        name_score = _text_score(name, q, _NAME_EXACT, _NAME_PREFIX, _NAME_SUBSTRING)
-    if name_score is not None:
-        return name_score, None
-    best: tuple[int, str | None] | None = None
-    for column in node.columns:
-        score = _text_score(column.lower(), q, _COLUMN_EXACT, _COLUMN_PREFIX, _COLUMN_SUBSTRING)
-        if score is not None and (best is None or score < best[0]):
-            best = (score, column)
-            if score == _COLUMN_EXACT:
+    table = node.name.rsplit(".", 1)[-1] if node.resource_type == "source" else node.name
+    tiers = [t for t in (match_tier(table, q), match_tier(node.name, q) if table != node.name else None) if t is not None]
+    if tiers:
+        return min(tiers), None, None
+    best: tuple[int, str | None, str | None] | None = None
+    columns = [(c, MANIFEST) for c in node.columns] + list(node.extra_columns)
+    for column, source in columns:
+        tier = match_tier(column, q)
+        if tier is not None and (best is None or tier + COLUMN_OFFSET < best[0]):
+            best = (tier + COLUMN_OFFSET, column, source)
+            if tier == 0:
                 break
     return best
 
 
 def search_nodes(projects: list[ProjectIndex], query: str, limit: int) -> list[SearchHit]:
-    """Best matches first: exact > prefix > substring, names before columns, then the
+    """Best matches first: exact > prefix > substring > fuzzy, names before columns, then the
     project's own nodes before installed packages', then shorter names."""
     q = query.strip().lower()
     if not q:
@@ -194,7 +214,7 @@ def search_nodes(projects: list[ProjectIndex], query: str, limit: int) -> list[S
             scored = _score(node, q)
             if scored is None:
                 continue
-            score, column = scored
+            score, column, column_source = scored
             is_package = node.package_name is not None and node.package_name != project.project_name
             sort_key = (score, is_package, len(node.name), node.name.lower(), project.project_name.lower())
             ranked.append((sort_key, SearchHit(
@@ -206,6 +226,7 @@ def search_nodes(projects: list[ProjectIndex], query: str, limit: int) -> list[S
                 original_file_path=node.original_file_path,
                 description=node.description,
                 matched_column=column,
+                matched_column_source=column_source,
             )))
     ranked.sort(key=lambda pair: pair[0])
     return [hit for _, hit in ranked[:limit]]

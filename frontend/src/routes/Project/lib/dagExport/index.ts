@@ -52,6 +52,7 @@ export async function renderExport(req: ExportRequest): Promise<RenderedExport> 
       lineage: req.lineage,
       filter: req.filter,
       project,
+      graph: req.graph,
     });
     return { content, encoding: 'utf8' };
   }

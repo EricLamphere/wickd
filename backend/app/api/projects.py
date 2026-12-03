@@ -11,7 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.engine import get_session
 from app.db.models import Project, RunInvocation
-from app.projects.search import ProjectIndex, manifest_index, search_nodes
+from app.dbt.catalog_columns import CatalogColumns, project_catalog
+from app.dbt.lineage_columns import lineage_columns
+from app.projects.search import (
+    IndexedNode,
+    ProjectIndex,
+    manifest_index,
+    search_nodes,
+    with_undocumented,
+)
 from app.projects.service import list_projects, rescan_projects, wait_for_startup_scan
 from app.projects.summary import manifest_node_counts
 from app.semantic.mode import PROJECT_MODES as METRICFLOW_PROJECT_MODES
@@ -180,6 +188,8 @@ class NodeSearchHitOut(BaseModel):
     original_file_path: str | None
     description: str
     matched_column: str | None
+    # manifest (documented) / catalog or lineage (undocumented); None when the name matched
+    matched_column_source: str | None = None
 
 
 class NodeSearchOut(BaseModel):
@@ -189,30 +199,57 @@ class NodeSearchOut(BaseModel):
     unindexed_project_ids: list[int]
 
 
+def _read_index(row: Project) -> tuple[tuple[IndexedNode, ...], CatalogColumns | None] | None:
+    """Blocking: the project's manifest index and catalog, or None before its first compile."""
+    path = Path(row.path)
+    index = manifest_index(path)
+    return None if index is None else (index, project_catalog(path, row.id))
+
+
+async def _search(session: AsyncSession, rows: list[Project], q: str, limit: int) -> NodeSearchOut:
+    read = await asyncio.gather(*(asyncio.to_thread(_read_index, r) for r in rows))
+    projects: list[ProjectIndex] = []
+    for row, found in zip(rows, read):
+        if found is None:
+            continue
+        index, catalog = found
+        lineage = await lineage_columns(session, row.id)  # one session: sequential
+        nodes = with_undocumented(index, catalog.by_node if catalog else None, lineage)
+        projects.append(ProjectIndex(project_id=row.id, project_name=row.name, nodes=nodes))
+    # One past the limit tells us whether there were more matches.
+    hits = await asyncio.to_thread(search_nodes, projects, q, limit + 1)
+    return NodeSearchOut(
+        hits=[NodeSearchHitOut(**asdict(h)) for h in hits[:limit]],
+        truncated=len(hits) > limit,
+        unindexed_project_ids=[row.id for row, found in zip(rows, read) if found is None],
+    )
+
+
 @router.get("/search", response_model=NodeSearchOut)
 async def search_project_nodes(
     q: str = Query(min_length=1, max_length=200),
     limit: int = Query(50, ge=1, le=200),
     session: AsyncSession = Depends(get_session),
 ) -> NodeSearchOut:
-    """Search node names and column names across every non-ignored project, for the home page."""
+    """Search node names and column names (documented or not) across every non-ignored project,
+    for the home page."""
     await wait_for_startup_scan()
     rows = [r for r in await list_projects(session) if not r.ignored]
-    indexes = await asyncio.gather(
-        *(asyncio.to_thread(manifest_index, Path(r.path)) for r in rows)
-    )
-    projects = [
-        ProjectIndex(project_id=row.id, project_name=row.name, nodes=index)
-        for row, index in zip(rows, indexes)
-        if index is not None
-    ]
-    # One past the limit tells us whether there were more matches.
-    hits = await asyncio.to_thread(search_nodes, projects, q, limit + 1)
-    return NodeSearchOut(
-        hits=[NodeSearchHitOut(**asdict(h)) for h in hits[:limit]],
-        truncated=len(hits) > limit,
-        unindexed_project_ids=[row.id for row, index in zip(rows, indexes) if index is None],
-    )
+    return await _search(session, rows, q, limit)
+
+
+@router.get("/{project_id}/search", response_model=NodeSearchOut)
+async def search_one_project(
+    project_id: int,
+    q: str = Query(min_length=1, max_length=200),
+    limit: int = Query(50, ge=1, le=200),
+    session: AsyncSession = Depends(get_session),
+) -> NodeSearchOut:
+    """The same search within one project, for the project home page (plan 35)."""
+    row = await session.get(Project, project_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="project not found")
+    return await _search(session, [row], q, limit)
 
 
 @router.get("/applications", response_model=list[str])

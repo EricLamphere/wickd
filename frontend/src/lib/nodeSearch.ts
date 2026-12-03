@@ -13,9 +13,14 @@ export function nodeSearchUrl(hit: NodeSearchHit, target: 'dag' | 'files' = 'dag
   return `/projects/${hit.project_id}/${page}?model=${encodeURIComponent(hit.unique_id)}`;
 }
 
-/** Secondary line for a hit: project · column match · file. */
-export function nodeSearchSubtitle(hit: NodeSearchHit): string {
-  const parts = [hit.project_name];
+/** True when the hit matched a column that isn't in the schema YAML. */
+export function isUndocumentedMatch(hit: NodeSearchHit): boolean {
+  return !!hit.matched_column && !!hit.matched_column_source && hit.matched_column_source !== 'manifest';
+}
+
+/** Secondary line for a hit: project · column match · file (no project within one project's search). */
+export function nodeSearchSubtitle(hit: NodeSearchHit, showProject = true): string {
+  const parts = showProject ? [hit.project_name] : [];
   if (hit.matched_column) parts.push(`column ${hit.matched_column}`);
   if (hit.original_file_path) parts.push(hit.original_file_path);
   return parts.join(' · ');

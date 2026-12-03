@@ -77,7 +77,9 @@ async def test_models_no_manifest(
     pid = list_resp.json()[0]["id"]
     resp = await client.get(f"/api/projects/{pid}/models")
     assert resp.status_code == 200
-    assert resp.json() == {"nodes": [], "edges": [], "unit_tests": []}
+    assert resp.json() == {
+        "nodes": [], "edges": [], "unit_tests": [], "project_name": None, "selectors": {}, "catalog_generated_at": None,
+    }
 
 
 async def test_models_endpoint_returns_graph(
@@ -144,3 +146,43 @@ async def test_models_retries_manifest_caught_mid_write(
     assert resp.status_code == 200
     assert {n["name"] for n in resp.json()["nodes"]} == {"orders", "customers"}
     assert calls["n"] == 2
+
+
+async def test_graph_carries_selector_fields_and_undocumented_columns(
+    client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plan 35: fqn / package / config / YAML selectors for the DAG's selector engine, and
+    warehouse-only columns from catalog.json, labelled by source."""
+    monkeypatch.setattr(settings, "dbt_projects_path", tmp_path)
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    project, _ = _make_project_with_manifest(tmp_path)
+    manifest_path = project / "target" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    orders = manifest["nodes"]["model.proj.orders"]
+    orders.update({
+        "fqn": ["proj", "marts", "orders"], "package_name": "proj",
+        "config": {"materialized": "table", "unique_key": None, "meta": {"owner": "fin"}},
+        "columns": {"id": {"name": "id", "description": "Key"}},
+    })
+    manifest["metadata"] = {"project_name": "proj"}
+    manifest["selectors"] = {"nightly": {"name": "nightly", "definition": {"method": "tag", "value": "nightly"}}}
+    manifest_path.write_text(json.dumps(manifest))
+    (project / "target" / "catalog.json").write_text(json.dumps({
+        "metadata": {"generated_at": "2026-12-01T00:00:00Z"},
+        "nodes": {"model.proj.orders": {"columns": {
+            "ID": {"name": "ID", "type": "INT", "index": 1}, "AMOUNT": {"name": "AMOUNT", "type": "NUMBER", "index": 2},
+        }}},
+    }))
+    pid = (await client.post("/api/projects/rescan")).json()[0]["id"]
+
+    data = (await client.get(f"/api/projects/{pid}/models")).json()
+    assert data["project_name"] == "proj"
+    assert data["selectors"] == {"nightly": {"definition": {"method": "tag", "value": "nightly"}, "description": ""}}
+    assert data["catalog_generated_at"] == "2026-12-01T00:00:00Z"
+    node = next(n for n in data["nodes"] if n["unique_id"] == "model.proj.orders")
+    assert node["fqn"] == ["proj", "marts", "orders"]
+    assert node["package_name"] == "proj"
+    assert node["config"] == {"materialized": "table", "meta": {"owner": "fin"}}
+    assert [(c["name"], c["source"], c["data_type"]) for c in node["columns"]] == [
+        ("id", "manifest", ""), ("AMOUNT", "catalog", "NUMBER"),
+    ]

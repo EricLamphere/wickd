@@ -53,27 +53,47 @@ The URL tracks the selected node as you click around, so the header's back/forwa
 
 ## Using the filter bar
 
-The filter bar sits above the DAG. It has a text selector field and two menus: **Filters** and **Overlays**.
+The filter bar sits above the DAG. It has two text bars, the **dbt selector** and the **search**, and two menus: **Filters** and **Overlays**. Each narrows the one before: the selector picks a slice of the project, the search finds nodes within it, and the Filters menu applies last.
 
-### Text selector
+The two bars share the row. The one you click into widens and the other shrinks to a small box you can still click. When you click away, a bar with text stays wide while an empty one stays small, so you can tell at a glance which bar is filtering the DAG. If both have text, they go back to the same width.
 
-The text field uses dbt-style selector syntax:
+### dbt selector
+
+The selector bar selects exactly what `dbt ls --select` would, using dbt's own rules. Everything dbt supports works:
 
 | Syntax | Selects |
 |---|---|
-| `my_model` | All nodes whose name contains "my_model" |
-| `+my_model` | my_model and all its ancestors (upstream) |
-| `my_model+` | my_model and all its descendants (downstream) |
-| `+my_model+` | my_model, all ancestors, and all descendants |
-| `tag:my_tag` | All nodes with the given tag |
-| `source:my_source` | All source nodes from the given source |
-| `resource_type:model` | All model nodes |
-| `model` | Shorthand for `resource_type:model` |
-| `seed` | All seed nodes |
-| `snapshot` | All snapshot nodes |
-| `test` | All test nodes |
+| `orders` | The node named `orders` (exact, case-sensitive), or every node in a folder or package named `orders` |
+| `+orders`, `orders+`, `+orders+` | orders plus its ancestors, descendants, or both |
+| `2+orders`, `orders+1` | ancestors / descendants up to that many steps away |
+| `@orders` | orders, its descendants, and every ancestor of those |
+| `stg_*`, `marts.finance.*` | globs, matched the way dbt matches them (against the folder path, so `stg_*` only matches models whose folder path starts with `stg_`) |
+| `tag:nightly`, `tag:nightly*` | nodes with that tag (globs allowed) |
+| `source:shop`, `source:shop.orders` | sources (`source:package.source.table` too) |
+| `path:models/staging`, `file:orders.sql` | by file path (globs, `**`) or file name |
+| `package:dbt_utils`, `package:this` | by package |
+| `config.materialized:incremental`, `config.meta.owner:fin` | by any config value |
+| `resource_type:seed`, `test_type:singular`, `test_name:unique` | by type, test type, generic test name |
+| `group:finance`, `access:public`, `version:latest` | model governance |
+| `exposure:x`, `metric:x`, `semantic_model:x`, `saved_query:x` | those resources by name |
+| `a b` | union (space) |
+| `a,b` | intersection (comma), e.g. `tag:nightly,config.materialized:table` |
+| `+orders --exclude tag:deprecated` | everything in the first part except the second |
+| `--selector nightly` | a YAML selector from `selectors.yml` |
+| `--indirect-selection cautious` | how tests are pulled in (eager, cautious, buildable, empty) |
+| `--resource-type model` | only those resource types |
 
-Space-separated tokens are **unioned** — `+my_model my_other_model` shows ancestors of `my_model` plus `my_other_model`.
+Like dbt, selecting a model also selects its tests (eager indirect selection); the default **Type** filter hides tests, so they only show when you add `test` to it. You can paste a whole command such as `dbt build -s +fct_orders --exclude tag:pii --target prod`: wickd keeps the selection flags, ignores the rest (an ⓘ icon lists what it ignored), and shows only the resource types that command runs (`dbt run` → models).
+
+A selector dbt would reject (an unknown method, a bad `version:` value, …) gets a red outline; hover the ⚠ icon for dbt's message. Until it's fixed, the selector bar filters nothing.
+
+**`state:`, `result:` and `source_status:`** compare against your production manifest, so only dbt can evaluate them. Type one and press **Enter** (or click **↵ dbt ls**): wickd runs `dbt ls` against your project's state source (the same one slim builds use, see [Build only what changed](slim-builds.md)) and shows how long it took; expect a few seconds. It never writes to your project's `target/`.
+
+### Search
+
+The search bar finds nodes by name or by column name, fuzzily: `stgord` finds `stg_orders`, and `custid` finds `customer_id`. Space-separated words must all match. The DAG shows only the matching nodes (within the selector's result, if there is one), and a node that matched by a column opens its column list with the matching columns highlighted. The count at the right of the bar says how many nodes matched.
+
+Columns include **undocumented** ones: columns in the warehouse that aren't in your schema YAML, read from `catalog.json` (written by **Generate docs** or `dbt docs generate`). With Pro, a model the catalog doesn't know yet gets its columns from column lineage (its compiled SQL) instead, so you don't need to generate docs first. Undocumented columns appear in every node's column list after the documented ones, in gray italics and labelled `undoc.` (hover for where they came from), and they count toward test coverage.
 
 ### Filters menu
 
@@ -130,7 +150,7 @@ Key points:
 
 Click **Clear** in the filter bar to reset all filters and return to the full graph.
 
-The node count in the filter bar shows how many nodes are currently visible vs. the total.
+The node count in the filter bar shows how many nodes are visible. While the selector or search is in use, it also says how many of the nodes they found the Filters menu hides (`24 nodes · 9 hidden by filters`), so a selector that seems to show nothing (for example sources under the default Type filter) is explained.
 
 ## Exporting the DAG
 
@@ -138,7 +158,7 @@ Click **Export** in the filter bar to open the export dialog. The export is the 
 
 Choose a format:
 
-- **Interactive HTML** — a single offline file that opens in any browser. Scroll to zoom, drag to pan, and use the search box to find a node (Enter jumps to it). Hover a node for its details, and click it to open a side panel with its metadata and columns. The page has the same filter bar as the app (selector, Type, Materialization, Tag and Status); changing a filter lays the graph out again, **Clear** removes every filter, and **Reset** goes back to the filters it was exported with. Tick what to include:
+- **Interactive HTML** — a single offline file that opens in any browser. Scroll to zoom, drag to pan, and use the search box to find a node (Enter jumps to it). Hover a node for its details, and click it to open a side panel with its metadata and columns. The page has the same filter bar as the app (the dbt selector and search bars, then Type, Materialization, Tag and Status), running the same selector engine, so it selects exactly like the app; `state:`, `result:` and `source_status:` need dbt and don't work in an exported page; changing a filter lays the graph out again, **Clear** removes every filter, and **Reset** goes back to the filters it was exported with. Tick what to include:
   - **Whole project** (on by default) — every node in the project, opening with your on-screen filters, so viewers can widen them as well as narrow them. Turn it off to include only the nodes shown, if you'd rather not share the rest of the project; viewers can then only filter within those.
   - **Model lineage** — clicking a node highlights everything upstream and downstream of it.
   - **Column lineage** (Pro) — clicking a column (in the panel, or in an expanded node) traces where its data comes from and where it goes. This needs column lineage loaded; if it isn't, the dialog offers to load it.

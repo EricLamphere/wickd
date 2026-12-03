@@ -1,0 +1,16 @@
+version: 2
+groups:
+  - name: core_team
+    owner: {name: core}
+  - name: finance_team
+    owner: {name: fin}
+models:
+  - name: dim_customers
+    latest_version: 2
+    config:
+      group: core_team
+      access: public
+    versions:
+      - v: 1
+      - v: 2
+      - v: 3

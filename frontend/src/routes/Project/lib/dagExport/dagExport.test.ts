@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphDto, ModelNode } from '../../../../lib/api';
-import { applyFilter, defaultFilter, emptyFilter, getAvailableFilters, type FilterState } from '../dagFilter';
+import { applyFilter, defaultFilter, emptyFilter, getAvailableFilters, toSelectionGraph, type FilterState } from '../dagFilter';
 import { NODE_HEIGHT, NODE_WIDTH } from '../layout';
 import { buildExportHeader, defaultExportFilename, describeFilter, withExtension, type HtmlIncludes } from './config';
 import { buildExportData, jsonForScript, pruneLineage, renderDagHtml, toFilterData, type FilterData, type LineageResults } from './html';
 import filterScript from './htmlFilter.js?raw';
+import queryScript from './queryRuntime.ts?iife';
 import { MAX_CANVAS_AREA, MAX_CANVAS_SIDE, pngScale } from './png';
 import { SCENE_PADDING, buildScene, projectSceneNodes } from './scene';
 import { escapeXml, renderDagSvg, truncate } from './svg';
@@ -208,7 +209,7 @@ describe('html export', () => {
   it('a whole-project export holds every node, opening with the on-screen filter', () => {
     const data = buildExportData({ scene, lineage, filter: onScreen, project, includes: subset({ wholeProject: true }) });
     expect(data.order).toHaveLength(4);
-    expect(data.initialFilter).toEqual({ selector: 'a+', resourceTypes: [], materializations: [], tags: [], statuses: [] });
+    expect(data.initialFilter).toEqual({ selector: 'a+', search: '', resourceTypes: [], materializations: [], tags: [], statuses: [] });
     // filtered-out nodes have no on-screen position; the page lays them out when shown
     expect(data.nodes[hidden.unique_id].x).toBeUndefined();
     expect(data.edges).toContainEqual([a.unique_id, hidden.unique_id]);
@@ -246,21 +247,29 @@ describe('html export', () => {
 /** htmlFilter.js runs in the exported page; it must agree with the app's applyFilter. */
 describe('html filter parity', () => {
   type RuntimeFilter = {
-    apply: (nodes: unknown[], edges: Array<[string, string]>, f: FilterData) => Record<string, true>;
+    apply: (nodes: unknown[], edges: Array<[string, string]>, f: FilterData, project?: unknown) => Record<string, true>;
+    run: (nodes: unknown[], edges: Array<[string, string]>, f: FilterData, project?: unknown) => { error: string | null };
     available: (nodes: unknown[]) => Record<string, string[]>;
   };
-  const runtimeFilter = new Function(`${filterScript}\nreturn wickdFilter;`)() as RuntimeFilter;
+  const runtimeFilter = new Function(`${queryScript}\n${filterScript}\nreturn wickdFilter;`)() as RuntimeFilter;
 
   const m = (uid: string, o: Partial<ModelNode> = {}) => model(uid, o);
   const graph: GraphDto = {
     nodes: [
-      m('seed.p.raw', { resource_type: 'seed', materialized: null, name: 'raw_orders' }),
-      m('source.p.app.users', { resource_type: 'source', materialized: null, name: 'users' }),
-      m('model.p.stg', { name: 'stg_orders', tags: ['Nightly'], status: 'success' }),
-      m('model.p.fct', { name: 'fct_orders', materialized: 'incremental', tags: ['finance'], status: 'error' }),
-      m('model.p.dim', { name: 'dim_users', materialized: 'table' }),
-      m('exposure.p.dash', { resource_type: 'exposure', materialized: null, name: 'dash' }),
+      m('seed.p.raw', { resource_type: 'seed', materialized: null, name: 'raw_orders', fqn: ['p', 'raw_orders'], package_name: 'p' }),
+      m('source.p.app.users', {
+        resource_type: 'source', materialized: null, name: 'users', source_name: 'app', fqn: ['p', 'app', 'users'], package_name: 'p',
+      }),
+      m('model.p.stg', {
+        name: 'stg_orders', tags: ['Nightly'], status: 'success', fqn: ['p', 'staging', 'stg_orders'], package_name: 'p',
+        columns: [{ name: 'customer_id', description: '', data_type: '', source: 'catalog' }],
+      }),
+      m('model.p.fct', { name: 'fct_orders', materialized: 'incremental', tags: ['finance'], status: 'error', fqn: ['p', 'marts', 'fct_orders'], package_name: 'p' }),
+      m('model.p.dim', { name: 'dim_users', materialized: 'table', fqn: ['p', 'marts', 'dim_users'], package_name: 'p' }),
+      m('exposure.p.dash', { resource_type: 'exposure', materialized: null, name: 'dash', fqn: ['p', 'dash'], package_name: 'p' }),
     ],
+    project_name: 'p',
+    selectors: { finance: { definition: { method: 'tag', value: 'finance', parents: true } } },
     edges: [
       { source: 'seed.p.raw', target: 'model.p.stg' },
       { source: 'model.p.stg', target: 'model.p.fct' },
@@ -271,7 +280,10 @@ describe('html filter parity', () => {
   };
   const runtimeNodes = graph.nodes.map((n) => ({
     id: n.unique_id, name: n.name, type: n.resource_type, materialized: n.materialized, tags: n.tags, status: n.status,
+    source_name: n.source_name, columns: n.columns.map((c) => ({ name: c.name })),
+    sel: toSelectionGraph(graph).nodes.find((s) => s.unique_id === n.unique_id),
   }));
+  const project = { projectName: 'p', selectors: graph.selectors };
   const runtimeEdges = graph.edges.map((e): [string, string] => [e.source, e.target]);
 
   const cases: Array<[string, FilterState]> = [
@@ -280,11 +292,20 @@ describe('html filter parity', () => {
     ['name +upstream', { ...emptyFilter(), selector: '+fct' }],
     ['name downstream+', { ...emptyFilter(), selector: 'stg+' }],
     ['both ways', { ...emptyFilter(), selector: '+dim_users+' }],
-    ['tag (case-insensitive, substring)', { ...emptyFilter(), selector: 'tag:night' }],
-    ['source', { ...emptyFilter(), selector: 'source:use+' }],
-    ['bare type', { ...emptyFilter(), selector: 'seed+' }],
+    ['tag (exact, case-sensitive)', { ...emptyFilter(), selector: 'tag:Nightly' }],
+    ['tag glob', { ...emptyFilter(), selector: 'tag:Night*' }],
+    ['source', { ...emptyFilter(), selector: 'source:app+' }],
+    ['folder', { ...emptyFilter(), selector: 'marts' }],
     ['resource_type:', { ...emptyFilter(), selector: 'resource_type:exposure' }],
-    ['several tokens', { ...emptyFilter(), selector: 'raw  dash' }],
+    ['several tokens', { ...emptyFilter(), selector: 'raw_orders  dash' }],
+    ['intersection + exclude', { ...emptyFilter(), selector: '+fct_orders,resource_type:model --exclude dim_users' }],
+    ['yaml selector', { ...emptyFilter(), selector: '--selector finance' }],
+    ['search: name', { ...emptyFilter(), search: 'orders' }],
+    ['search: fuzzy', { ...emptyFilter(), search: 'fctord' }],
+    ['search: undocumented column', { ...emptyFilter(), search: 'customer_id' }],
+    ['search narrows the selector', { ...emptyFilter(), selector: '+fct_orders', search: 'dim' }],
+    ['invalid selector filters nothing', { ...emptyFilter(), selector: 'bogus:x' }],
+    ['state: (needs dbt) filters nothing', { ...emptyFilter(), selector: 'state:modified' }],
     ['selector + dropdowns', { ...emptyFilter(), selector: '+fct', resourceTypes: new Set(['model']) }],
     ['materialization', { ...emptyFilter(), materializations: new Set(['incremental', 'table']) }],
     ['tag dropdown (exact)', { ...emptyFilter(), tags: new Set(['finance']) }],
@@ -294,8 +315,15 @@ describe('html filter parity', () => {
 
   it.each(cases)('%s', (_label, filter) => {
     const expected = applyFilter(graph, filter).nodes.map((n) => n.unique_id).sort();
-    const actual = Object.keys(runtimeFilter.apply(runtimeNodes, runtimeEdges, toFilterData(filter))).sort();
+    const actual = Object.keys(runtimeFilter.apply(runtimeNodes, runtimeEdges, toFilterData(filter), project)).sort();
     expect(actual).toEqual(expected);
+  });
+
+  it('reports selector errors, and that state: needs dbt', () => {
+    expect(runtimeFilter.run(runtimeNodes, runtimeEdges, toFilterData({ ...emptyFilter(), selector: 'bogus:x' }), project).error)
+      .toContain("'bogus' is not a valid method name");
+    expect(runtimeFilter.run(runtimeNodes, runtimeEdges, toFilterData({ ...emptyFilter(), selector: 'state:modified' }), project).error)
+      .toContain('need dbt');
   });
 
   it('offers the same dropdown options', () => {

@@ -250,3 +250,58 @@ async def test_search_endpoint_validates_query(client: AsyncClient) -> None:
     assert (await client.get("/api/projects/search")).status_code == 422
     assert (await client.get("/api/projects/search", params={"q": ""})).status_code == 422
     assert (await client.get("/api/projects/search", params={"q": "x" * 201})).status_code == 422
+
+
+# ── fuzzy matching and undocumented columns (plan 35) ────────────────────────
+
+
+def _project_index(nodes: tuple[IndexedNode, ...]) -> list[ProjectIndex]:
+    return [ProjectIndex(project_id=1, project_name="shop", nodes=nodes)]
+
+
+def test_search_matches_fuzzily_after_exact_prefix_and_substring() -> None:
+    hits = search_nodes(_project_index(build_index(MANIFEST)), "fctord", 10)
+    assert [h.name for h in hits] == ["fct_orders"]
+
+
+def test_with_undocumented_adds_catalog_columns_then_lineage() -> None:
+    index = build_index(MANIFEST)
+    catalog = {"model.shop.fct_orders": (("ORDER_ID", "int"), ("discount_code", "text"))}
+    lineage = {"model.shop.stg_orders": ("id", "loaded_at"), "model.shop.fct_orders": ("ignored",)}
+    by_id = {n.unique_id: n for n in search.with_undocumented(index, catalog, lineage)}
+    assert by_id["model.shop.fct_orders"].extra_columns == (("discount_code", "catalog"),)
+    assert by_id["model.shop.stg_orders"].extra_columns == (("loaded_at", "lineage"),)
+    assert search.with_undocumented(index, None, None) is index
+
+
+def test_search_reports_where_a_matched_column_comes_from() -> None:
+    nodes = search.with_undocumented(build_index(MANIFEST), {"model.shop.fct_orders": (("discount_code", "text"),)}, None)
+    [hit] = search_nodes(_project_index(nodes), "discount", 10)
+    assert (hit.name, hit.matched_column, hit.matched_column_source) == ("fct_orders", "discount_code", "catalog")
+    documented = search_nodes(_project_index(nodes), "email", 10)
+    assert documented[0].matched_column_source == "manifest"
+
+
+async def test_project_search_endpoint(client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "dbt_projects_path", tmp_path)
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    shop = _make_project(tmp_path, "shop", "shop")
+    other = _make_project(tmp_path, "other", "other")
+    _write_manifest(shop, MANIFEST)
+    _write_manifest(other, MANIFEST)
+    (shop / "target" / "catalog.json").write_text(json.dumps({
+        "nodes": {"model.shop.dim_customers": {"columns": {"signup_source": {"name": "signup_source", "type": "text", "index": 1}}}},
+    }))
+    ids = {p["name"]: p["id"] for p in (await client.get("/api/projects")).json()}
+
+    body = (await client.get(f"/api/projects/{ids['shop']}/search", params={"q": "signup"})).json()
+    assert [(h["project_name"], h["name"], h["matched_column"], h["matched_column_source"]) for h in body["hits"]] == [
+        ("shop", "dim_customers", "signup_source", "catalog"),
+    ]
+    assert (await client.get(f"/api/projects/{ids['other']}/search", params={"q": "signup"})).json()["hits"] == []
+    assert (await client.get("/api/projects/999/search", params={"q": "x"})).status_code == 404
+
+    _make_project(tmp_path, "fresh", "fresh")
+    ids = {p["name"]: p["id"] for p in (await client.post("/api/projects/rescan")).json()}
+    body = (await client.get(f"/api/projects/{ids['fresh']}/search", params={"q": "x"})).json()
+    assert body["unindexed_project_ids"] == [ids["fresh"]]

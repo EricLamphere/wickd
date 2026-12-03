@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { iifePlugin } from './build/iifePlugin';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [iifePlugin(), react()],
   server: {
     port: 5173,
     proxy: {

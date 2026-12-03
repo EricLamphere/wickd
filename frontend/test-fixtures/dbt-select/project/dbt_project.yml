@@ -1,0 +1,22 @@
+name: sel_fixture
+version: "1.0"
+config-version: 2
+profile: sel_fixture
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+models:
+  sel_fixture:
+    staging:
+      +materialized: view
+      +tags: ["staging"]
+    marts:
+      +materialized: table
+      finance:
+        +tags: ["finance", "nightly"]
+        +meta:
+          owner: fin_team
+      core:
+        +tags: ["nightly_v2"]

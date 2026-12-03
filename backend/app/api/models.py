@@ -13,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.engine import get_session
 from app.db.models import ModelStatus, Project
-from app.dbt.manifest import Manifest, ModelNode, UnitTestRef, load_manifest
+from app.dbt.catalog_columns import merge_columns, project_catalog
+from app.dbt.lineage_columns import lineage_columns
+from app.dbt.manifest import ColumnInfo, Manifest, ModelNode, UnitTestRef, load_manifest
 from app.dbt.runner import RunRequest, runner
 from app.dbt.show_parser import parse_show_json
 from app.dbt.unit_test_diff import parse_unit_test_diff
@@ -42,6 +44,8 @@ class ColumnDto(BaseModel):
     description: str = ""
     data_type: str = ""
     constraints: list[str] = []
+    # manifest (in the schema YAML) / catalog (warehouse only) / lineage (compiled SQL only, Pro)
+    source: str = "manifest"
 
 
 class ModelDto(BaseModel):
@@ -69,6 +73,10 @@ class ModelDto(BaseModel):
     version: str | None = None
     latest_version: str | None = None
     access: str | None = None
+    # read by the DAG's dbt selector engine (plan 35)
+    fqn: list[str] = []
+    package_name: str | None = None
+    config: dict[str, Any] = {}
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -98,9 +106,18 @@ class GraphDto(BaseModel):
     nodes: list[ModelDto]
     edges: list[EdgeDto]
     unit_tests: list[UnitTestDto] = []
+    # dbt selector engine (plan 35): `package:this` and YAML selectors from selectors.yml
+    project_name: str | None = None
+    selectors: dict[str, Any] = {}
+    # when the catalog.json that undocumented columns came from was generated (None: no catalog)
+    catalog_generated_at: str | None = None
 
 
-def _node_to_dto(node: ModelNode, status: ModelStatus | None) -> ModelDto:
+def _node_to_dto(
+    node: ModelNode, status: ModelStatus | None, columns: tuple[ColumnInfo, ...] | None = None,
+) -> ModelDto:
+    """`columns` replaces the node's own (documented) columns, e.g. with undocumented ones added."""
+    columns = node.columns if columns is None else columns
     return ModelDto(
         unique_id=node.unique_id,
         name=node.name,
@@ -115,8 +132,11 @@ def _node_to_dto(node: ModelNode, status: ModelStatus | None) -> ModelDto:
         status=status.status if status else "idle",
         message=status.message if status else None,
         columns=[
-            ColumnDto(name=c.name, description=c.description, data_type=c.data_type, constraints=list(c.constraints))
-            for c in node.columns
+            ColumnDto(
+                name=c.name, description=c.description, data_type=c.data_type,
+                constraints=list(c.constraints), source=c.source,
+            )
+            for c in columns
         ],
         test_metadata_name=node.test_metadata_name,
         column_name=node.column_name,
@@ -129,6 +149,9 @@ def _node_to_dto(node: ModelNode, status: ModelStatus | None) -> ModelDto:
         version=node.version,
         latest_version=node.latest_version,
         access=node.access,
+        fqn=list(node.fqn),
+        package_name=node.package_name,
+        config=node.config,
     )
 
 
@@ -185,10 +208,20 @@ async def get_models(
         return GraphDto(nodes=[], edges=[])
 
     statuses = await _load_statuses(session, project_id)
-    nodes = [_node_to_dto(n, statuses.get(n.unique_id)) for n in manifest.nodes]
+    catalog = await asyncio.to_thread(project_catalog, Path(project.path), project_id)
+    lineage = await lineage_columns(session, project_id)
+    by_node = catalog.by_node if catalog else {}
+    nodes = [
+        _node_to_dto(n, statuses.get(n.unique_id), merge_columns(n.columns, by_node.get(n.unique_id), lineage.get(n.unique_id)))
+        for n in manifest.nodes
+    ]
     edges = [EdgeDto(source=s, target=t) for s, t in manifest.edges()]
     unit_tests = [unit_test_dto(u, statuses.get(u.unique_id)) for u in manifest.unit_tests]
-    return GraphDto(nodes=nodes, edges=edges, unit_tests=unit_tests)
+    return GraphDto(
+        nodes=nodes, edges=edges, unit_tests=unit_tests,
+        project_name=manifest.project_name, selectors=manifest.selectors,
+        catalog_generated_at=catalog.generated_at if catalog else None,
+    )
 
 
 @router.get("/{project_id}/models/{unique_id}", response_model=ModelDto)

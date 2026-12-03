@@ -1,0 +1,2666 @@
+{
+ "generated_with": "- installed: 1.10.13",
+ "project_name": "sel_fixture",
+ "selectors": {
+  "nightly_finance": {
+   "definition": {
+    "intersection": [
+     {
+      "method": "tag",
+      "value": "finance"
+     },
+     {
+      "method": "tag",
+      "value": "nightly"
+     }
+    ]
+   },
+   "description": "Finance models that run nightly"
+  },
+  "staging_no_pii": {
+   "definition": {
+    "union": [
+     {
+      "method": "path",
+      "value": "models/staging",
+      "children": true
+     },
+     {
+      "exclude": [
+       {
+        "method": "tag",
+        "value": "pii"
+       }
+      ]
+     }
+    ]
+   },
+   "description": ""
+  },
+  "cli_style": {
+   "definition": {
+    "parents": true,
+    "method": "fqn",
+    "value": "fct_revenue,tag:finance"
+   },
+   "description": ""
+  },
+  "core_parents": {
+   "definition": {
+    "method": "fqn",
+    "value": "customer_orders",
+    "parents": true,
+    "parents_depth": 1
+   },
+   "description": ""
+  },
+  "reuse": {
+   "definition": {
+    "union": [
+     {
+      "intersection": [
+       {
+        "method": "tag",
+        "value": "finance"
+       },
+       {
+        "method": "tag",
+        "value": "nightly"
+       }
+      ]
+     },
+     {
+      "method": "config.materialized",
+      "value": "view",
+      "exclude": [
+       "stg_customers"
+      ]
+     }
+    ]
+   },
+   "description": ""
+  },
+  "kids": {
+   "definition": {
+    "method": "tag",
+    "value": "staging",
+    "childrens_parents": true,
+    "indirect_selection": "cautious"
+   },
+   "description": ""
+  }
+ },
+ "nodes": [
+  {
+   "unique_id": "exposure.sel_fixture.customer_app",
+   "name": "customer_app",
+   "resource_type": "exposure",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "finance",
+    "customer_app"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/finance/_finance.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "exposure.sel_fixture.revenue_dashboard",
+   "name": "revenue_dashboard",
+   "resource_type": "exposure",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "finance",
+    "revenue_dashboard"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/finance/_finance.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "model.sel_fixture.customer_orders",
+   "name": "customer_orders",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "core",
+    "customer_orders"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/core/customer_orders.sql",
+   "patch_path": null,
+   "tags": [
+    "nightly_v2"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "nightly_v2"
+    ],
+    "group": "core_team",
+    "materialized": "table",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.sel_fixture.dim_customers.v1",
+   "name": "dim_customers",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "core",
+    "dim_customers",
+    "v1"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/core/dim_customers_v1.sql",
+   "patch_path": "sel_fixture://models/marts/core/_core.yml",
+   "tags": [
+    "nightly_v2"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "nightly_v2"
+    ],
+    "group": "core_team",
+    "materialized": "table",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "public"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": "1",
+   "latest_version": "2",
+   "access": "public"
+  },
+  {
+   "unique_id": "model.sel_fixture.dim_customers.v2",
+   "name": "dim_customers",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "core",
+    "dim_customers",
+    "v2"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/core/dim_customers_v2.sql",
+   "patch_path": "sel_fixture://models/marts/core/_core.yml",
+   "tags": [
+    "nightly_v2"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "nightly_v2"
+    ],
+    "group": "core_team",
+    "materialized": "table",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "public"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": "2",
+   "latest_version": "2",
+   "access": "public"
+  },
+  {
+   "unique_id": "model.sel_fixture.dim_customers.v3",
+   "name": "dim_customers",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "core",
+    "dim_customers",
+    "v3"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/core/dim_customers_v3.sql",
+   "patch_path": "sel_fixture://models/marts/core/_core.yml",
+   "tags": [
+    "nightly_v2"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "nightly_v2"
+    ],
+    "group": "core_team",
+    "materialized": "table",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "public"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": "3",
+   "latest_version": "2",
+   "access": "public"
+  },
+  {
+   "unique_id": "model.sel_fixture.fct_charges",
+   "name": "fct_charges",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "finance",
+    "fct_charges"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/finance/fct_charges.sql",
+   "patch_path": null,
+   "tags": [
+    "finance",
+    "nightly",
+    "daily"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "finance",
+     "nightly",
+     "daily"
+    ],
+    "meta": {
+     "owner": "payments"
+    },
+    "materialized": "table",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.sel_fixture.fct_revenue",
+   "name": "fct_revenue",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "finance",
+    "fct_revenue"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/finance/fct_revenue.sql",
+   "patch_path": "sel_fixture://models/marts/finance/_finance.yml",
+   "tags": [
+    "finance",
+    "nightly"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "finance",
+     "nightly"
+    ],
+    "meta": {
+     "owner": "fin_team"
+    },
+    "group": "finance_team",
+    "materialized": "incremental",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.sel_fixture.stg_charges",
+   "name": "stg_charges",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "stg_charges"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/stg_charges.sql",
+   "patch_path": null,
+   "tags": [
+    "staging"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "staging"
+    ],
+    "materialized": "view",
+    "lookback": 1,
+    "persist_docs": {
+     "relation": true
+    },
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.sel_fixture.stg_customers",
+   "name": "stg_customers",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "stg_customers"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/stg_customers.sql",
+   "patch_path": "sel_fixture://models/staging/_staging.yml",
+   "tags": [
+    "staging"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "staging"
+    ],
+    "materialized": "view",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.sel_fixture.stg_orders",
+   "name": "stg_orders",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "shop",
+    "stg_orders"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/shop/stg_orders.sql",
+   "patch_path": "sel_fixture://models/staging/_staging.yml",
+   "tags": [
+    "staging"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "staging"
+    ],
+    "materialized": "view",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.sel_fixture.stg_payments",
+   "name": "stg_payments",
+   "resource_type": "model",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "shop",
+    "stg_payments"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/shop/stg_payments.sql",
+   "patch_path": null,
+   "tags": [
+    "staging",
+    "pii"
+   ],
+   "config": {
+    "enabled": true,
+    "tags": [
+     "staging",
+     "pii"
+    ],
+    "materialized": "incremental",
+    "lookback": 1,
+    "unique_key": "id",
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.util_pkg.stg_orders",
+   "name": "stg_orders",
+   "resource_type": "model",
+   "fqn": [
+    "util_pkg",
+    "stg_orders"
+   ],
+   "package_name": "util_pkg",
+   "original_file_path": "models/stg_orders.sql",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "alias": "util_stg_orders",
+    "materialized": "view",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "model.util_pkg.util_dates",
+   "name": "util_dates",
+   "resource_type": "model",
+   "fqn": [
+    "util_pkg",
+    "util_dates"
+   ],
+   "package_name": "util_pkg",
+   "original_file_path": "models/util_dates.sql",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "materialized": "view",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "access": "protected"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": "protected"
+  },
+  {
+   "unique_id": "seed.sel_fixture.country_codes",
+   "name": "country_codes",
+   "resource_type": "seed",
+   "fqn": [
+    "sel_fixture",
+    "country_codes"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "seeds/country_codes.csv",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "materialized": "seed",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "delimiter": ","
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "seed.sel_fixture.raw_customers",
+   "name": "raw_customers",
+   "resource_type": "seed",
+   "fqn": [
+    "sel_fixture",
+    "raw_customers"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "seeds/raw_customers.csv",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "materialized": "seed",
+    "lookback": 1,
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "delimiter": ","
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "snapshot.sel_fixture.orders_snapshot",
+   "name": "orders_snapshot",
+   "resource_type": "snapshot",
+   "fqn": [
+    "sel_fixture",
+    "orders_snapshot",
+    "orders_snapshot"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "snapshots/orders_snapshot.sql",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "materialized": "snapshot",
+    "lookback": 1,
+    "unique_key": "id",
+    "on_schema_change": "ignore",
+    "on_configuration_change": "apply",
+    "docs": {
+     "show": true
+    },
+    "contract": {
+     "enforced": false,
+     "alias_types": true
+    },
+    "strategy": "check",
+    "target_schema": "snapshots",
+    "check_cols": "all"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "source.sel_fixture.shop.orders",
+   "name": "orders",
+   "resource_type": "source",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "shop",
+    "shop",
+    "orders"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/shop/_sources.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true
+   },
+   "source_name": "shop",
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "source.sel_fixture.shop.payments",
+   "name": "payments",
+   "resource_type": "source",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "shop",
+    "shop",
+    "payments"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/shop/_sources.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true
+   },
+   "source_name": "shop",
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "source.sel_fixture.stripe.charges",
+   "name": "charges",
+   "resource_type": "source",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "shop",
+    "stripe",
+    "charges"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/shop/_sources.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true
+   },
+   "source_name": "stripe",
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.assert_orders_customers",
+   "name": "assert_orders_customers",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "assert_orders_customers"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "tests/assert_orders_customers.sql",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "ERROR",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.assert_revenue_positive",
+   "name": "assert_revenue_positive",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "assert_revenue_positive"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "tests/assert_revenue_positive.sql",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "ERROR",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": null,
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+   "name": "not_null_fct_revenue_id",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "marts",
+    "finance",
+    "not_null_fct_revenue_id"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/marts/finance/_finance.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "warn",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": "not_null",
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+   "name": "not_null_stg_customers_id",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "not_null_stg_customers_id"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/_staging.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "ERROR",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": "not_null",
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+   "name": "relationships_stg_orders_id__id__ref_stg_customers_",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "relationships_stg_orders_id__id__ref_stg_customers_"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/_staging.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "ERROR",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": "relationships",
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+   "name": "source_not_null_shop_orders_id",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "shop",
+    "source_not_null_shop_orders_id"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/shop/_sources.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "ERROR",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": "not_null",
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+   "name": "unique_stg_customers_id",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "unique_stg_customers_id"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/_staging.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "ERROR",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": "unique",
+   "version": null,
+   "latest_version": null,
+   "access": null
+  },
+  {
+   "unique_id": "test.sel_fixture.unique_stg_orders_id.beb6e97f2f",
+   "name": "unique_stg_orders_id",
+   "resource_type": "test",
+   "fqn": [
+    "sel_fixture",
+    "staging",
+    "unique_stg_orders_id"
+   ],
+   "package_name": "sel_fixture",
+   "original_file_path": "models/staging/_staging.yml",
+   "patch_path": null,
+   "tags": [],
+   "config": {
+    "enabled": true,
+    "schema": "dbt_test__audit",
+    "materialized": "test",
+    "severity": "ERROR",
+    "fail_calc": "count(*)",
+    "warn_if": "!= 0",
+    "error_if": "!= 0"
+   },
+   "source_name": null,
+   "test_metadata_name": "unique",
+   "version": null,
+   "latest_version": null,
+   "access": null
+  }
+ ],
+ "edges": [
+  [
+   "model.sel_fixture.customer_orders",
+   "exposure.sel_fixture.customer_app"
+  ],
+  [
+   "model.sel_fixture.dim_customers.v2",
+   "model.sel_fixture.customer_orders"
+  ],
+  [
+   "model.sel_fixture.fct_charges",
+   "exposure.sel_fixture.revenue_dashboard"
+  ],
+  [
+   "model.sel_fixture.fct_revenue",
+   "exposure.sel_fixture.revenue_dashboard"
+  ],
+  [
+   "model.sel_fixture.fct_revenue",
+   "test.sel_fixture.assert_revenue_positive"
+  ],
+  [
+   "model.sel_fixture.fct_revenue",
+   "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+  ],
+  [
+   "model.sel_fixture.stg_charges",
+   "model.sel_fixture.fct_charges"
+  ],
+  [
+   "model.sel_fixture.stg_customers",
+   "model.sel_fixture.dim_customers.v1"
+  ],
+  [
+   "model.sel_fixture.stg_customers",
+   "model.sel_fixture.dim_customers.v2"
+  ],
+  [
+   "model.sel_fixture.stg_customers",
+   "model.sel_fixture.dim_customers.v3"
+  ],
+  [
+   "model.sel_fixture.stg_customers",
+   "test.sel_fixture.assert_orders_customers"
+  ],
+  [
+   "model.sel_fixture.stg_customers",
+   "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02"
+  ],
+  [
+   "model.sel_fixture.stg_customers",
+   "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742"
+  ],
+  [
+   "model.sel_fixture.stg_customers",
+   "test.sel_fixture.unique_stg_customers_id.a6a76acf47"
+  ],
+  [
+   "model.sel_fixture.stg_orders",
+   "model.sel_fixture.customer_orders"
+  ],
+  [
+   "model.sel_fixture.stg_orders",
+   "model.sel_fixture.fct_revenue"
+  ],
+  [
+   "model.sel_fixture.stg_orders",
+   "snapshot.sel_fixture.orders_snapshot"
+  ],
+  [
+   "model.sel_fixture.stg_orders",
+   "test.sel_fixture.assert_orders_customers"
+  ],
+  [
+   "model.sel_fixture.stg_orders",
+   "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742"
+  ],
+  [
+   "model.sel_fixture.stg_orders",
+   "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+  ],
+  [
+   "model.sel_fixture.stg_payments",
+   "model.sel_fixture.fct_revenue"
+  ],
+  [
+   "seed.sel_fixture.country_codes",
+   "model.sel_fixture.fct_charges"
+  ],
+  [
+   "seed.sel_fixture.raw_customers",
+   "model.sel_fixture.stg_customers"
+  ],
+  [
+   "source.sel_fixture.shop.orders",
+   "model.sel_fixture.stg_orders"
+  ],
+  [
+   "source.sel_fixture.shop.orders",
+   "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+  ],
+  [
+   "source.sel_fixture.shop.payments",
+   "model.sel_fixture.stg_payments"
+  ],
+  [
+   "source.sel_fixture.stripe.charges",
+   "model.sel_fixture.stg_charges"
+  ]
+ ],
+ "cases": [
+  {
+   "text": "stg_orders",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "fct_revenue",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "staging",
+   "expected": [
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "marts.finance",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "sel_fixture.staging.shop",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "util_pkg",
+   "expected": [
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates"
+   ]
+  },
+  {
+   "text": "util_pkg.stg_orders",
+   "expected": [
+    "model.util_pkg.stg_orders"
+   ]
+  },
+  {
+   "text": "orders",
+   "expected": []
+  },
+  {
+   "text": "stg_*",
+   "expected": [
+    "model.util_pkg.stg_orders"
+   ]
+  },
+  {
+   "text": "*_revenue",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "marts.*",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "fct_?evenue",
+   "expected": []
+  },
+  {
+   "text": "stg_[co]*",
+   "expected": [
+    "model.util_pkg.stg_orders"
+   ]
+  },
+  {
+   "text": "fqn:stg_orders",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "fqn:*",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers",
+    "snapshot.sel_fixture.orders_snapshot",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "dim_customers",
+   "expected": [
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3"
+   ]
+  },
+  {
+   "text": "dim_customers.v2",
+   "expected": [
+    "model.sel_fixture.dim_customers.v2"
+   ]
+  },
+  {
+   "text": "dim_customers_v2",
+   "expected": [
+    "model.sel_fixture.dim_customers.v2"
+   ]
+  },
+  {
+   "text": "dim_customers.v3",
+   "expected": [
+    "model.sel_fixture.dim_customers.v3"
+   ]
+  },
+  {
+   "text": "revenue_dashboard",
+   "expected": [
+    "exposure.sel_fixture.revenue_dashboard"
+   ]
+  },
+  {
+   "text": "STG_ORDERS",
+   "expected": []
+  },
+  {
+   "text": "+fct_revenue",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "fct_revenue+",
+   "expected": [
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "+fct_revenue+",
+   "expected": [
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "1+fct_revenue",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "stg_orders+1",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "snapshot.sel_fixture.orders_snapshot",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "2+customer_orders",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "source.sel_fixture.shop.orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "@stg_customers",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "seed.sel_fixture.raw_customers",
+    "source.sel_fixture.shop.orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "+source:shop.orders",
+   "expected": [
+    "source.sel_fixture.shop.orders",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+   ]
+  },
+  {
+   "text": "source:shop+",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "snapshot.sel_fixture.orders_snapshot",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "raw_customers+2",
+   "expected": [
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.stg_customers",
+    "seed.sel_fixture.raw_customers",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47"
+   ]
+  },
+  {
+   "text": "@fct_revenue",
+   "expected": [
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "seed.sel_fixture.country_codes",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "2+fct_revenue+1",
+   "expected": [
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "+exposure:customer_app",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "seed.sel_fixture.raw_customers",
+    "source.sel_fixture.shop.orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "stg_orders stg_customers",
+   "expected": [
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "tag:finance,tag:nightly",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "tag:staging,config.materialized:view",
+   "expected": [
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "staging,stg_*",
+   "expected": []
+  },
+  {
+   "text": "+fct_revenue,+fct_charges",
+   "expected": []
+  },
+  {
+   "text": "tag:finance tag:pii,staging",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_payments",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "tag:nightly",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "tag:nightly*",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "tag:finance",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "tag:pii",
+   "expected": [
+    "model.sel_fixture.stg_payments"
+   ]
+  },
+  {
+   "text": "source:shop",
+   "expected": [
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+   ]
+  },
+  {
+   "text": "source:shop.orders",
+   "expected": [
+    "source.sel_fixture.shop.orders",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+   ]
+  },
+  {
+   "text": "source:stripe.*",
+   "expected": [
+    "source.sel_fixture.stripe.charges"
+   ]
+  },
+  {
+   "text": "source:sel_fixture.shop.payments",
+   "expected": [
+    "source.sel_fixture.shop.payments"
+   ]
+  },
+  {
+   "text": "source:*",
+   "expected": [
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+   ]
+  },
+  {
+   "text": "resource_type:seed",
+   "expected": [
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers"
+   ]
+  },
+  {
+   "text": "resource_type:test",
+   "expected": [
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "resource_type:exposure",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard"
+   ]
+  },
+  {
+   "text": "resource_type:source",
+   "expected": [
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+   ]
+  },
+  {
+   "text": "path:models/staging",
+   "expected": [
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:models/staging/shop",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:models/staging/shop/stg_orders.sql",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:models/staging/_staging.yml",
+   "expected": [
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:models/*/finance",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "path:models/**/*.sql",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:seeds",
+   "expected": [
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers"
+   ]
+  },
+  {
+   "text": "path:models",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:models/",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:./models/staging",
+   "expected": [
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:models/stg_orders.sql",
+   "expected": []
+  },
+  {
+   "text": "path:models/**",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:*/staging",
+   "expected": [
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "path:snapshots/orders_snapshot.sql",
+   "expected": [
+    "snapshot.sel_fixture.orders_snapshot"
+   ]
+  },
+  {
+   "text": "models/marts",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "file:stg_orders.sql",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "file:stg_orders",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "file:fct_*",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "stg_orders.sql",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "package:util_pkg",
+   "expected": [
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates"
+   ]
+  },
+  {
+   "text": "package:this",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers",
+    "snapshot.sel_fixture.orders_snapshot",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "package:sel_*",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers",
+    "snapshot.sel_fixture.orders_snapshot",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "config.materialized:incremental",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_payments",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "config.materialized:view",
+   "expected": [
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "config.unique_key:id",
+   "expected": [
+    "model.sel_fixture.stg_payments",
+    "snapshot.sel_fixture.orders_snapshot"
+   ]
+  },
+  {
+   "text": "config.meta.owner:fin_team",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "config.persist_docs.relation:true",
+   "expected": [
+    "model.sel_fixture.stg_charges"
+   ]
+  },
+  {
+   "text": "config.enabled:true",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers",
+    "snapshot.sel_fixture.orders_snapshot",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "config.severity:warn",
+   "expected": [
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "config.severity:WARN",
+   "expected": [
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "config.contract.enforced:false",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers",
+    "snapshot.sel_fixture.orders_snapshot",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "config.tags:pii",
+   "expected": [
+    "model.sel_fixture.stg_payments"
+   ]
+  },
+  {
+   "text": "config.access:public",
+   "expected": [
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3"
+   ]
+  },
+  {
+   "text": "group:core_team",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3"
+   ]
+  },
+  {
+   "text": "group:*_team",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "access:public",
+   "expected": [
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3"
+   ]
+  },
+  {
+   "text": "access:protected",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "version:latest",
+   "expected": [
+    "model.sel_fixture.dim_customers.v2"
+   ]
+  },
+  {
+   "text": "version:old",
+   "expected": [
+    "model.sel_fixture.dim_customers.v1"
+   ]
+  },
+  {
+   "text": "version:prerelease",
+   "expected": [
+    "model.sel_fixture.dim_customers.v3"
+   ]
+  },
+  {
+   "text": "version:none",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "test_type:generic",
+   "expected": [
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "test_type:singular",
+   "expected": [
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive"
+   ]
+  },
+  {
+   "text": "test_type:data",
+   "expected": [
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "test_name:unique",
+   "expected": [
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "test_name:not_*",
+   "expected": [
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+   ]
+  },
+  {
+   "text": "test_name:relationships",
+   "expected": [
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742"
+   ]
+  },
+  {
+   "text": "exposure:revenue_dashboard",
+   "expected": [
+    "exposure.sel_fixture.revenue_dashboard"
+   ]
+  },
+  {
+   "text": "exposure:*",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard"
+   ]
+  },
+  {
+   "text": "exposure:sel_fixture.customer_app",
+   "expected": [
+    "exposure.sel_fixture.customer_app"
+   ]
+  },
+  {
+   "text": "stg_customers",
+   "expected": [
+    "model.sel_fixture.stg_customers",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47"
+   ]
+  },
+  {
+   "text": "--select stg_customers --indirect-selection cautious",
+   "expected": [
+    "model.sel_fixture.stg_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47"
+   ]
+  },
+  {
+   "text": "--select stg_orders stg_customers --indirect-selection cautious",
+   "expected": [
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "--select stg_customers --indirect-selection buildable",
+   "expected": [
+    "model.sel_fixture.stg_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47"
+   ]
+  },
+  {
+   "text": "--select +stg_orders --indirect-selection buildable",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "source.sel_fixture.shop.orders",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "--select stg_customers --indirect-selection empty",
+   "expected": [
+    "model.sel_fixture.stg_customers"
+   ]
+  },
+  {
+   "text": "+fct_revenue --exclude stg_orders",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b"
+   ]
+  },
+  {
+   "text": "staging --exclude tag:pii",
+   "expected": [
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "--exclude staging",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.util_pkg.stg_orders",
+    "model.util_pkg.util_dates",
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers",
+    "snapshot.sel_fixture.orders_snapshot",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "--select tag:finance --exclude fct_charges+",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "--select marts --exclude dim_customers.v1 dim_customers.v3",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "--select stg_customers --exclude stg_customers --indirect-selection cautious",
+   "expected": []
+  },
+  {
+   "text": "--selector nightly_finance",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "--selector staging_no_pii",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "snapshot.sel_fixture.orders_snapshot",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "--selector cli_style",
+   "expected": []
+  },
+  {
+   "text": "--selector core_parents",
+   "expected": [
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "--selector reuse",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "--selector kids",
+   "expected": [
+    "exposure.sel_fixture.customer_app",
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.customer_orders",
+    "model.sel_fixture.dim_customers.v1",
+    "model.sel_fixture.dim_customers.v2",
+    "model.sel_fixture.dim_customers.v3",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_customers",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "seed.sel_fixture.country_codes",
+    "seed.sel_fixture.raw_customers",
+    "snapshot.sel_fixture.orders_snapshot",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.not_null_stg_customers_id.6bd2c50f02",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_customers_id.a6a76acf47",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "selector:nightly_finance",
+   "error": true
+  },
+  {
+   "text": "selector:core_parents+",
+   "error": true
+  },
+  {
+   "text": "--select +fct_revenue --resource-type model",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments"
+   ]
+  },
+  {
+   "text": "--select +fct_revenue --resource-type model --resource-type seed",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments"
+   ]
+  },
+  {
+   "text": "--select +fct_revenue --exclude-resource-type test",
+   "expected": [
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments"
+   ]
+  },
+  {
+   "text": "--resource-type source",
+   "expected": [
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges"
+   ]
+  },
+  {
+   "text": "--select fct_revenue+ --exclude-resource-type exposure --exclude-resource-type test",
+   "expected": [
+    "model.sel_fixture.fct_revenue"
+   ]
+  },
+  {
+   "text": "--select=stg_orders --exclude=tag:pii",
+   "expected": [
+    "model.sel_fixture.stg_orders",
+    "model.util_pkg.stg_orders",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "-s 'tag:finance tag:pii'",
+   "expected": [
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_payments",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd"
+   ]
+  },
+  {
+   "text": "@+fct_revenue",
+   "expected": [
+    "exposure.sel_fixture.revenue_dashboard",
+    "model.sel_fixture.fct_charges",
+    "model.sel_fixture.fct_revenue",
+    "model.sel_fixture.stg_charges",
+    "model.sel_fixture.stg_orders",
+    "model.sel_fixture.stg_payments",
+    "seed.sel_fixture.country_codes",
+    "source.sel_fixture.shop.orders",
+    "source.sel_fixture.shop.payments",
+    "source.sel_fixture.stripe.charges",
+    "test.sel_fixture.assert_orders_customers",
+    "test.sel_fixture.assert_revenue_positive",
+    "test.sel_fixture.not_null_fct_revenue_id.f48a4f9acd",
+    "test.sel_fixture.relationships_stg_orders_id__id__ref_stg_customers_.75e0845742",
+    "test.sel_fixture.source_not_null_shop_orders_id.5be7e9a27b",
+    "test.sel_fixture.unique_stg_orders_id.beb6e97f2f"
+   ]
+  },
+  {
+   "text": "bogus_method:x",
+   "error": true
+  },
+  {
+   "text": "version:newest",
+   "error": true
+  },
+  {
+   "text": "source:a.b.c.d",
+   "error": true
+  },
+  {
+   "text": "test_type:schemaless",
+   "error": true
+  },
+  {
+   "text": "--selector no_such_selector",
+   "error": true
+  }
+ ]
+}

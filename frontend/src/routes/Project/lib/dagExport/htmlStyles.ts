@@ -14,8 +14,14 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 24px;margin:8px 0 
 dt{color:${p.faint}}
 dd{margin:0;font-family:${MONO};overflow-wrap:anywhere}
 #filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;background:${p.panel};border-bottom:1px solid ${p.border};font-size:12px}
-#selector{flex:1;min-width:180px;max-width:520px;padding:6px 12px;font:13px ${SANS};color:${p.text};background:${p.background};border:1px solid ${p.border};border-radius:6px;outline:none}
-#selector:focus{border-color:${p.brand}}
+.bars{display:flex;flex:1;min-width:260px;max-width:760px;gap:6px}
+.bar{display:flex;align-items:center;gap:6px;flex:1 1 0%;min-width:0;padding:0 10px;background:${p.background};border:1px solid ${p.border};border-radius:6px;transition:flex .2s ease,border-color .15s;cursor:text}
+.bar[data-size="mini"]{flex:0 0 7.5rem}
+.bar:focus-within{border-color:${p.brand}}
+.bar.err{border-color:#dc2626}
+.bar-icon{flex:none;color:${p.faint};font:600 10px ${SANS}}
+.bar input{flex:1;min-width:0;padding:6px 0;font:13px ${SANS};color:${p.text};background:transparent;border:0;outline:none}
+#selector-error{color:#dc2626;font-size:11px;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dropdowns{display:contents}
 .fd{position:relative}
 .fd-btn,#clear,#reset{display:flex;align-items:center;gap:6px;padding:6px 10px;font:12px ${SANS};color:${p.muted};background:${p.background};border:1px solid ${p.border};border-radius:6px;cursor:pointer}

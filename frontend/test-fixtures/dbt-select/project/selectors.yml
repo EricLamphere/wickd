@@ -1,0 +1,39 @@
+selectors:
+  - name: nightly_finance
+    description: Finance models that run nightly
+    definition:
+      intersection:
+        - tag: finance
+        - method: tag
+          value: nightly
+  - name: staging_no_pii
+    definition:
+      union:
+        - method: path
+          value: models/staging
+          children: true
+        - exclude:
+            - tag:pii
+  - name: cli_style
+    definition: "+fct_revenue,tag:finance"
+  - name: core_parents
+    definition:
+      method: fqn
+      value: customer_orders
+      parents: true
+      parents_depth: 1
+  - name: reuse
+    definition:
+      union:
+        - method: selector
+          value: nightly_finance
+        - method: config.materialized
+          value: view
+          exclude:
+            - stg_customers
+  - name: kids
+    definition:
+      method: tag
+      value: staging
+      childrens_parents: true
+      indirect_selection: cautious

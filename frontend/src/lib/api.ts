@@ -115,6 +115,8 @@ export interface NodeSearchHit {
   original_file_path: string | null;
   description: string;
   matched_column: string | null;
+  /** manifest = documented; catalog / lineage = undocumented (plan 35). Null when the name matched. */
+  matched_column_source?: ColumnSource | null;
 }
 
 export interface NodeSearchResult {
@@ -152,7 +154,12 @@ export interface ColumnInfo {
   data_type: string;
   /** constraint types declared on the column (not_null, unique, primary_key, …) */
   constraints?: string[];
+  /** manifest = in the schema YAML; catalog = only in the warehouse (catalog.json);
+   *  lineage = only in compiled SQL (Pro column lineage). Missing = manifest. */
+  source?: ColumnSource;
 }
+
+export type ColumnSource = 'manifest' | 'catalog' | 'lineage';
 
 export interface ModelNode {
   unique_id: string;
@@ -182,6 +189,10 @@ export interface ModelNode {
   version?: string | null;
   latest_version?: string | null;
   access?: string | null;
+  /** read by the DAG's dbt selector engine (plan 35) */
+  fqn?: string[];
+  package_name?: string | null;
+  config?: Record<string, unknown>;
 }
 
 export interface SemanticEntity { name: string; type: string | null; expr: string | null; description: string }
@@ -635,6 +646,11 @@ export interface GraphDto {
   edges: Edge[];
   /** Present on responses from the API; absent on locally derived subgraphs. */
   unit_tests?: UnitTestDto[];
+  /** dbt selector engine (plan 35): `package:this` and YAML selectors from selectors.yml */
+  project_name?: string | null;
+  selectors?: Record<string, { definition: unknown; description?: string }>;
+  /** When the catalog.json that undocumented columns came from was generated; null without one. */
+  catalog_generated_at?: string | null;
 }
 
 export interface InitStepDto {
@@ -1027,6 +1043,9 @@ export const api = {
     get: (id: number) => get<Project>(`/projects/${id}`),
     summaries: () => get<ProjectSummary[]>('/projects/summaries'),
     searchNodes: (q: string) => get<NodeSearchResult>(`/projects/search?q=${encodeURIComponent(q)}`),
+    /** The same search within one project (project home page). */
+    searchProject: (projectId: number, q: string) =>
+      get<NodeSearchResult>(`/projects/${projectId}/search?q=${encodeURIComponent(q)}`),
     rescan: () => post<Project[]>('/projects/rescan'),
     listApplications: () => get<string[]>('/projects/applications'),
     openInApp: (appName: string, path: string) =>
@@ -1064,6 +1083,9 @@ export const api = {
   },
   models: {
     graph: (projectId: number) => get<GraphDto>(`/projects/${projectId}/models`),
+    /** `dbt ls` for DAG selectors only dbt can evaluate (state:, result:, source_status:); plan 35. */
+    dbtSelect: (projectId: number, args: string[]) =>
+      post<{ unique_ids: string[]; elapsed_ms: number }>(`/projects/${projectId}/dag/dbt-select`, { args }),
     columnLineage: (projectId: number) =>
       get<ColumnLineageDto | null>(`/projects/${projectId}/column-lineage`),
     columnLineageStatus: (projectId: number) =>

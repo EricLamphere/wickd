@@ -1,0 +1,6 @@
+sel_fixture:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: fixture.duckdb

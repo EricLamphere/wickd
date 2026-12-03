@@ -27,7 +27,8 @@ import { UpgradeModal } from './components/UpgradeModal';
 import { ExportDagModal } from './components/DagExport/ExportDagModal';
 import { buildScene } from './lib/dagExport/scene';
 import { computeLayout, NODE_HEIGHT } from './lib/layout';
-import { type FilterState, defaultFilter, applyFilter, serializeFilter, deserializeFilter } from './lib/dagFilter';
+import { type FilterState, defaultFilter, serializeFilter, deserializeFilter } from './lib/dagFilter';
+import { useDagSelection } from './lib/useDagSelection';
 import { isSemanticType } from './lib/semantic';
 import { ColumnLineageContext, type ColumnLineageContextValue } from './lib/columnLineageContext';
 import { isLineageScanning, lineageAction, lineageScanError } from './lib/columnLineageState';
@@ -267,6 +268,12 @@ export default function ModelsPage() {
       qc.invalidateQueries({ queryKey: ['models', id] });
       // the cached lineage may now be out of date (cheap: no rescan)
       qc.invalidateQueries({ queryKey: ['column-lineage', id] });
+      // a state: selector's dbt ls answer (plan 35)
+      qc.invalidateQueries({ queryKey: ['dag-dbt-select', id] });
+    }
+    // undocumented columns come from catalog.json and (Pro) the lineage snapshot (plan 35)
+    if (event.type === 'docs_generated' || event.type === 'column_lineage_finished') {
+      qc.invalidateQueries({ queryKey: ['models', id] });
     }
     if (event.type === 'compile_started') setCompiling(true);
     if (event.type === 'compile_finished') {
@@ -298,10 +305,11 @@ export default function ModelsPage() {
     () => (graph ? applyLiveStatuses(graph, liveStatuses) : null),
     [graph, liveStatuses],
   );
-  const filteredGraph = useMemo(
-    () => (liveGraph ? applyFilter(liveGraph, filter) : null),
-    [liveGraph, filter],
-  );
+  const dagSelection = useDagSelection(id, liveGraph, filter);
+  const filteredGraph = dagSelection.graph;
+  // Nodes the search matched by a column open their column list (plan 35)
+  const { expandedWith, searchColumns, toggleSearchExpanded } = dagSelection;
+  const shownExpanded = useMemo(() => expandedWith(expandedNodes), [expandedWith, expandedNodes]);
 
   // Derived from raw graph (not filtered) so coverage reflects all tests.
   // Recomputes automatically when graph_changed SSE fires and invalidates ['models', id].
@@ -315,13 +323,13 @@ export default function ModelsPage() {
     if (!graph) return new Map<string, number>();
     const heights = new Map<string, number>();
     for (const node of graph.nodes) {
-      if (expandedNodes.has(node.unique_id) && node.columns.length > 0) {
+      if (shownExpanded.has(node.unique_id) && node.columns.length > 0) {
         const colHeight = Math.min(node.columns.length * 22, 150);
         heights.set(node.unique_id, NODE_HEIGHT + 20 + colHeight);
       }
     }
     return heights;
-  }, [graph, expandedNodes]);
+  }, [graph, shownExpanded]);
 
   const { nodes: layoutNodes, edges: layoutEdges } = useMemo(
     () =>
@@ -486,6 +494,7 @@ export default function ModelsPage() {
   }, [columnSelsKey]);
 
   const handleToggleExpand = useCallback((nodeId: string) => {
+    if (toggleSearchExpanded(nodeId)) return;
     setExpandedNodes((prev) => {
       const next = new Set(prev);
       if (next.has(nodeId)) next.delete(nodeId); else next.add(nodeId);
@@ -503,7 +512,7 @@ export default function ModelsPage() {
       }
       return prev;
     });
-  }, [expandedNodesKey, columnSelsKey]);
+  }, [expandedNodesKey, columnSelsKey, toggleSearchExpanded]);
 
   // Sync layout + node-level dimming/expand/coverage into React Flow state.
   // Column highlight state is NOT stored in nodes — it lives in context so only
@@ -523,7 +532,8 @@ export default function ModelsPage() {
           data: {
             ...n.data,
             dimmed: effectiveConnected !== null && !effectiveConnected.has(uid),
-            expanded: expandedNodes.has(uid),
+            expanded: shownExpanded.has(uid),
+            searchColumns: searchColumns.get(uid),
             coverage: coverageOverlay && coverageMap && model
               ? {
                   columnsMap: coverageMap.get(uid) ?? new Map(),
@@ -538,7 +548,7 @@ export default function ModelsPage() {
       });
     });
     setEdges(layoutEdges);
-  }, [layoutNodes, layoutEdges, connectedUids, columnConnectedUids, expandedNodes, coverageOverlay, coverageMap, unitTestCounts, durationOverlay.durations, monitorStatuses, setNodes, setEdges]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [layoutNodes, layoutEdges, connectedUids, columnConnectedUids, shownExpanded, searchColumns, coverageOverlay, coverageMap, unitTestCounts, durationOverlay.durations, monitorStatuses, setNodes, setEdges]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Back/forward changed ?model= — move React Flow's selection highlight to match.
   // Otherwise React Flow owns `selected` (clicks, modifier-clicks); nothing else may force it,
@@ -615,8 +625,8 @@ export default function ModelsPage() {
   // What the export draws: React Flow's live positions (nodes may have been dragged), so it
   // matches the screen. Only built while the export modal is open.
   const exportScene = useMemo(
-    () => (exportOpen ? buildScene(nodes, layoutEdges, nodeHeights, expandedNodes) : null),
-    [exportOpen, nodes, layoutEdges, nodeHeights, expandedNodes],
+    () => (exportOpen ? buildScene(nodes, layoutEdges, nodeHeights, shownExpanded) : null),
+    [exportOpen, nodes, layoutEdges, nodeHeights, shownExpanded],
   );
 
   const handleLoadColumnLineage = useCallback(() => {
@@ -667,6 +677,9 @@ export default function ModelsPage() {
             filter={filter}
             onChange={handleFilterChange}
             nodeCount={filteredGraph?.nodes.length ?? 0}
+            run={dagSelection.run}
+            dbt={dagSelection.dbt}
+            onSubmitSelector={dagSelection.submitSelector}
             compiling={compiling}
             onRefresh={handleRefreshDag}
             onNewModel={() => setNewModelOpen(true)}
@@ -694,7 +707,7 @@ export default function ModelsPage() {
               scene={exportScene}
               graph={liveGraph}
               nodeHeights={nodeHeights}
-              expandedNodes={expandedNodes}
+              expandedNodes={shownExpanded}
               lineage={columnLineage?.results ?? null}
               lineageLoading={columnLineageLoading}
               onLoadLineage={handleLoadColumnLineage}

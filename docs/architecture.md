@@ -534,14 +534,15 @@ GET    /api/settings/python-interpreters                 list Python 3.11+ insta
 GET    /api/projects
 POST   /api/projects/rescan
 GET    /api/projects/summaries                           node-type counts (models/sources/seeds/tests, semantic models/metrics/saved queries, macros shown in Docs) + latest run for every project (home page cards and the project home's Macros tile, one request; manifest counts cached by mtime)
-GET    /api/projects/search?q=&limit=                    model/source/seed/snapshot/exposure names + column names across non-ignored projects (home search + ⌘K); ranked exact > prefix > substring, names before columns, root package before installed packages; per-manifest index cached by mtime; returns hits, truncated, unindexed_project_ids (no manifest yet)
+GET    /api/projects/search?q=&limit=                    model/source/seed/snapshot/exposure names + column names (documented, plus undocumented ones from catalog.json or, with Pro, column lineage; each hit's matched_column_source) across non-ignored projects (home search + ⌘K); ranked exact > prefix > substring > fuzzy word starts (app/projects/fuzzy.py), names before columns, root package before installed packages; per-manifest index cached by mtime; returns hits, truncated, unindexed_project_ids (no manifest yet)
 GET    /api/projects/{id}                                includes readme, dbt_project_yml, profiles_yml
 POST   /api/projects/{id}/ensure-profiles-yml            writes minimal profiles.yml if absent
 PATCH  /api/projects/{id}/settings
 
 GET    /api/projects/{id}/events                         SSE
 
-GET    /api/projects/{id}/models                         graph: nodes, edges, unit_tests (dbt 1.8+ unit tests, kept out of nodes; each with model_unique_id, description, inputs, expect_rows, has_overrides, status, message and — when its last run failed — `diff` {columns, rows [{status, expected, actual}], schema_changed, elided})
+GET    /api/projects/{id}/search?q=&limit=               the same search within one project (project home page's search bar); 404 for an unknown project
+GET    /api/projects/{id}/models                         graph: nodes (with fqn, package_name, config for the DAG's selector engine; columns carry `source` manifest / catalog / lineage — undocumented ones from catalog.json, Pro: lineage when the catalog lacks the node), project_name, selectors (YAML selectors), catalog_generated_at, edges, unit_tests (dbt 1.8+ unit tests, kept out of nodes; each with model_unique_id, description, inputs, expect_rows, has_overrides, status, message and — when its last run failed — `diff` {columns, rows [{status, expected, actual}], schema_changed, elided})
 POST   /api/projects/{id}/models
 GET    /api/projects/{id}/models/{unique_id}
 DELETE /api/projects/{id}/models/{unique_id}
@@ -717,6 +718,7 @@ POST   /api/projects/{id}/runs/cancel                    cancel the running dbt 
 GET    /api/projects/{id}/activity                       what's running now, to seed the running-status bubble (plan 29): {run: {command, label, select, started_at, invocation_id, command_line} (runner.current()), init: {steps, current_step, started, started_at} (init _active_runs), compile: {started_at} (project compiles in flight), docs: {started_at: null} (docs_state run in state `generating`), recent: [{invocation_id, command, label, select, command_line, status (success/warn/error; cancelled reads as error, warn = a node result warned), started_at, finished_at, log (last 50 lines)}] (the 5 newest finished `run_invocations`, newest first, excluding the run in flight)}; run/init/compile/docs are in memory only, each null when idle
 POST   /api/projects/{id}/runs/retry                     `dbt retry` of the project's last run {invocation_id?}; 409 when it isn't the last run, is still running, or target/run_results.json is missing / was replaced by a later command / came from a command retry can't resume
 GET    /api/projects/{id}/state                          resolve STATE_SOURCE (slim builds, plan 18): {kind git|path, ref, folder, sha, target, generated_at, dbt_version, notes}; 400 {error, message} when it can't
+POST   /api/projects/{id}/dag/dbt-select                 DAG selector bar (plan 35): {args} — selection flags only (--select / --exclude / --selector / --indirect-selection / --resource-type / --exclude-resource-type, else 400) → `dbt ls … --state <STATE_SOURCE dir> --output json` into <data_dir>/state/<id>/dag-ls-target → {unique_ids, elapsed_ms}; 400 {error, message} on a state or dbt error
 POST   /api/projects/{id}/state/preview                  what `dbt build --select <method>[+] --state <dir>` would run {method, downstream, scope, base, prune}: nodes (changed / selected / reason / columns), tests, select + needs_state for Build, dbt-vs-git differences, notes; `prune` (Pro) = the smallest safe set from column lineage (403 / 503)
 POST   /api/projects/{id}/clone                          `dbt clone --select … --state <dir>` {select, full_refresh}
 GET    /api/projects/{id}/node-trend/{uid}               a node's execution-time history
@@ -965,14 +967,17 @@ On startup and on `POST /api/projects/rescan`. The startup rescan runs as a back
 1. Loads `target/manifest.json` via `manifest.py`
 2. Extracts nodes and edges from `parent_map`
 3. Merges with latest `ModelStatus` rows from SQLite
-4. Returns `GraphDto {nodes, edges}`
+4. Adds undocumented columns: `dbt/catalog_columns.py` reads the newest catalog.json (`target/` or wickd's docs folder) and, for Pro, `dbt/lineage_columns.py` the latest lineage snapshot's output columns for nodes the catalog lacks
+5. Returns `GraphDto {nodes, edges, unit_tests, project_name, selectors, catalog_generated_at}`
 
 The frontend runs `dagre` layout client-side and renders with React Flow. `Models.tsx` overlays a live `liveStatuses` map (populated from `run_log` SSE parsing) so models turn blue while running without waiting for `statuses_changed`.
 
-DAG filtering (`dagFilter.ts`) is purely client-side — no backend involvement:
-- **Text selector**: supports dbt-style syntax — `+model` (ancestors), `model+` (descendants), `+model+` (both), `tag:x`, `source:x`, `resource_type:model`, bare type names (`model`, `seed`, `snapshot`, `test`, `source`), and plain substring on name; space-separated tokens are unioned
-- **Dropdown filters**: Type, Materialization, Tag, Status — AND between categories, OR within each
-- BFS graph traversal builds ancestor/descendant sets using pre-computed adjacency maps
+DAG filtering (plan 35, `dagFilter.ts` runFilter(), driven by `useDagSelection.ts`) narrows in three steps:
+- **dbt selector bar**: `lib/dbtSelect/` is a TypeScript port of dbt-core's selector (selector_spec.py / selector_methods.py / NodeSelector): every method, graph operator (`+`, `n+`, `@`), union / intersection, `--exclude`, `--selector` (YAML selectors from the graph DTO), indirect test selection and `--resource-type`, plus pasted `dbt <cmd> …` commands. It is checked against real `dbt ls` answers recorded on a fixture project (`dbtSelect/parity.test.ts`, regenerated by `frontend/test-fixtures/dbt-select/generate.py`). `state:` / `result:` / `source_status:` need a comparison manifest, so on Enter the bar's flags go to `POST /dag/dbt-select` (`api/dag_select.py`), which runs `dbt ls --state` against the slim-build state source (a few seconds; 2.6 s on a 333-node project)
+- **Search bar**: `dagSearch.ts` searchGraph() matches node names and column names (incl. undocumented) with `lib/fuzzyMatch.ts` (twin of `app/projects/fuzzy.py`, shared cases in `fuzzyCases.json`); nodes matched by a column open their column list with the column highlighted
+- **Filters menu**: Type, Materialization, Tag, Status — AND between categories, OR within each; the bar shows how many of the selector / search result it hides
+- The bars' widths come from `dagSearchLayout.ts` barSizes() (focused bar full, the other collapsed; unfocused, a lone filled bar stays wide)
+- The interactive HTML export runs the same engine: `lib/dagExport/queryRuntime.ts` is bundled into the page as the `wickdQuery` global by `frontend/build/iifePlugin.ts` (`?iife` imports)
 - After filter changes, `fitView()` is called with a 200ms ease so the camera re-centers on the visible subset
 
 ### 5. Running dbt

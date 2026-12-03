@@ -1,0 +1,14 @@
+version: 2
+sources:
+  - name: shop
+    schema: main
+    tables:
+      - name: orders
+        columns:
+          - name: id
+            data_tests: [not_null]
+      - name: payments
+  - name: stripe
+    schema: main
+    tables:
+      - name: charges

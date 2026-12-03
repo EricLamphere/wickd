@@ -17,6 +17,7 @@ from app.api import app_info as app_info_api
 from app.api import charts as charts_api
 from app.api import column_lineage as column_lineage_api
 from app.api import contracts as contracts_api
+from app.api import dag_select as dag_select_api
 from app.api import dashboards as dashboards_api
 from app.api import data_diff as data_diff_api
 from app.api import debug as debug_api
@@ -177,6 +178,7 @@ app.include_router(run_history_api.router)
 app.include_router(run_schedules_api.router)
 app.include_router(run_trend_api.router)
 app.include_router(slim_api.router)
+app.include_router(dag_select_api.router)
 app.include_router(performance_api.router)
 app.include_router(sql_api.router)
 app.include_router(init_api.router)

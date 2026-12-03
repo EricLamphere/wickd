@@ -1,7 +1,12 @@
-import type { ModelNode, Edge, GraphDto } from '../../../lib/api';
+import type { ModelNode, GraphDto } from '../../../lib/api';
+import { evaluateSelector, type SelectResult, type SelectionGraph } from './dbtSelect';
+import { searchGraph, type SearchMatch } from './dagSearch';
 
 export interface FilterState {
+  /** dbt selector syntax, exactly as `dbt ls` reads it (plan 35). */
   selector: string;
+  /** Fuzzy search over node and column names; narrows the selector's result. */
+  search: string;
   resourceTypes: Set<string>;
   materializations: Set<string>;
   tags: Set<string>;
@@ -11,6 +16,7 @@ export interface FilterState {
 export function emptyFilter(): FilterState {
   return {
     selector: '',
+    search: '',
     resourceTypes: new Set(),
     materializations: new Set(),
     tags: new Set(),
@@ -21,6 +27,7 @@ export function emptyFilter(): FilterState {
 export function defaultFilter(): FilterState {
   return {
     selector: '',
+    search: '',
     resourceTypes: new Set(['model', 'seed', 'exposure']),
     materializations: new Set(),
     tags: new Set(),
@@ -31,6 +38,7 @@ export function defaultFilter(): FilterState {
 export function isFilterActive(f: FilterState): boolean {
   return (
     f.selector.trim() !== '' ||
+    f.search.trim() !== '' ||
     f.resourceTypes.size > 0 ||
     f.materializations.size > 0 ||
     f.tags.size > 0 ||
@@ -42,6 +50,7 @@ export function isFilterActive(f: FilterState): boolean {
 export function serializeFilter(f: FilterState): string {
   return JSON.stringify({
     selector: f.selector,
+    search: f.search,
     resourceTypes: [...f.resourceTypes],
     materializations: [...f.materializations],
     tags: [...f.tags],
@@ -54,6 +63,7 @@ export function deserializeFilter(raw: string): FilterState {
     const obj = JSON.parse(raw);
     return {
       selector: obj.selector ?? '',
+      search: typeof obj.search === 'string' ? obj.search : '',
       resourceTypes: new Set(obj.resourceTypes ?? []),
       materializations: new Set(obj.materializations ?? []),
       tags: new Set(obj.tags ?? []),
@@ -110,91 +120,6 @@ export function activeFacetCount(f: FilterState, available: AvailableFilters): n
   return FILTER_FACETS.reduce((n, { key }) => n + countSelected(f[key], available[key]), 0);
 }
 
-function buildAdjacency(edges: Edge[]): {
-  bySource: Map<string, Set<string>>;
-  byTarget: Map<string, Set<string>>;
-} {
-  const bySource = new Map<string, Set<string>>();
-  const byTarget = new Map<string, Set<string>>();
-  for (const { source, target } of edges) {
-    if (!bySource.has(source)) bySource.set(source, new Set());
-    bySource.get(source)!.add(target);
-    if (!byTarget.has(target)) byTarget.set(target, new Set());
-    byTarget.get(target)!.add(source);
-  }
-  return { bySource, byTarget };
-}
-
-function bfsExpand(
-  seeds: Set<string>,
-  allIds: Set<string>,
-  adjacency: Map<string, Set<string>>,
-): Set<string> {
-  const visited = new Set<string>(seeds);
-  const queue = [...seeds];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    for (const neighbor of adjacency.get(current) ?? []) {
-      if (allIds.has(neighbor) && !visited.has(neighbor)) {
-        visited.add(neighbor);
-        queue.push(neighbor);
-      }
-    }
-  }
-  return visited;
-}
-
-interface ParsedToken {
-  upstream: boolean;
-  downstream: boolean;
-  kind: 'tag' | 'source' | 'resource_type' | 'name';
-  value: string;
-}
-
-function parseToken(raw: string): ParsedToken {
-  let s = raw;
-  const upstream = s.startsWith('+');
-  if (upstream) s = s.slice(1);
-  const downstream = s.endsWith('+');
-  if (downstream) s = s.slice(0, -1);
-
-  if (s.startsWith('tag:')) {
-    return { upstream, downstream, kind: 'tag', value: s.slice(4).toLowerCase() };
-  }
-  if (s.startsWith('source:')) {
-    return { upstream, downstream, kind: 'source', value: s.slice(7).toLowerCase() };
-  }
-  if (s.startsWith('resource_type:')) {
-    return { upstream, downstream, kind: 'resource_type', value: s.slice(14).toLowerCase() };
-  }
-
-  // Bare type shorthand: model, seed, snapshot, test, source, exposure, analysis
-  const bareTypes = new Set(['model', 'seed', 'snapshot', 'test', 'source', 'exposure', 'analysis']);
-  if (bareTypes.has(s.toLowerCase())) {
-    return { upstream, downstream, kind: 'resource_type', value: s.toLowerCase() };
-  }
-
-  return { upstream, downstream, kind: 'name', value: s.toLowerCase() };
-}
-
-function seedsForToken(token: ParsedToken, nodes: ModelNode[]): Set<string> {
-  const seeds = new Set<string>();
-  for (const node of nodes) {
-    let match: boolean;
-    if (token.kind === 'tag') {
-      match = node.tags.some((t) => t.toLowerCase().includes(token.value));
-    } else if (token.kind === 'source') {
-      match = node.resource_type === 'source' && node.name.toLowerCase().includes(token.value);
-    } else if (token.kind === 'resource_type') {
-      match = node.resource_type.toLowerCase() === token.value;
-    } else {
-      match = node.name.toLowerCase().includes(token.value);
-    }
-    if (match) seeds.add(node.unique_id);
-  }
-  return seeds;
-}
-
 export type DropdownFilters = Pick<FilterState, 'resourceTypes' | 'materializations' | 'statuses'> &
   Partial<Pick<FilterState, 'tags'>>;
 
@@ -207,47 +132,88 @@ export function matchesDropdownFilters(node: ModelNode, filter: DropdownFilters)
   return true;
 }
 
+const selectionGraphs = new WeakMap<GraphDto, SelectionGraph>();
+
+/** The graph as the selector engine reads it (cached per graph object). */
+export function toSelectionGraph(graph: GraphDto): SelectionGraph {
+  let cached = selectionGraphs.get(graph);
+  if (!cached) {
+    cached = {
+      nodes: graph.nodes.map((n) => ({
+        unique_id: n.unique_id,
+        name: n.name,
+        resource_type: n.resource_type,
+        fqn: n.fqn ?? [],
+        package_name: n.package_name ?? null,
+        original_file_path: n.original_file_path,
+        patch_path: n.patch_path,
+        tags: n.tags,
+        config: n.config ?? {},
+        source_name: n.source_name,
+        test_metadata_name: n.test_metadata_name,
+        version: n.version ?? null,
+        latest_version: n.latest_version ?? null,
+        access: n.access ?? null,
+      })),
+      edges: graph.edges.map((e): [string, string] => [e.source, e.target]),
+      projectName: graph.project_name ?? null,
+      selectors: graph.selectors ?? {},
+    };
+    selectionGraphs.set(graph, cached);
+  }
+  return cached;
+}
+
+/** The selector bar's text against the graph; an empty bar selects nothing in particular. */
+export function evaluateFilterSelector(graph: GraphDto, selector: string): SelectResult {
+  const text = selector.trim();
+  return text
+    ? evaluateSelector(text, toSelectionGraph(graph))
+    : { ids: null, error: null, needsDbt: null, notices: [] };
+}
+
+export interface FilterRun {
+  graph: GraphDto;
+  /** The selector bar's result (error, notices, or `needsDbt` for state: selectors). */
+  selection: SelectResult;
+  /** Search bar matches by node id; empty while the search bar is empty. */
+  searchMatches: Map<string, SearchMatch>;
+  /** Nodes the selector and search kept before the Filters menu applied. */
+  queryCount: number;
+}
+
+/**
+ * Selector bar → search bar → Filters menu, each narrowing the last. `dbtIds` is `dbt ls`'s
+ * answer for a selector only dbt can evaluate (`state:`); until it arrives such a selector
+ * filters nothing.
+ */
+export function runFilter(
+  graph: GraphDto,
+  filter: FilterState,
+  dbtIds: Set<string> | null = null,
+  evaluated?: SelectResult,
+): FilterRun {
+  const selection = evaluated ?? evaluateFilterSelector(graph, filter.selector);
+  const selected = selection.needsDbt ? dbtIds : selection.ids;
+  const searchMatches = searchGraph(graph.nodes, filter.search);
+  const searching = filter.search.trim() !== '';
+
+  const kept = graph.nodes.filter((n) => (!selected || selected.has(n.unique_id))
+    && (!searching || searchMatches.has(n.unique_id)));
+  const shown = new Set(kept.filter((n) => matchesDropdownFilters(n, filter)).map((n) => n.unique_id));
+  return {
+    graph: {
+      ...graph,
+      nodes: graph.nodes.filter((n) => shown.has(n.unique_id)),
+      edges: graph.edges.filter((e) => shown.has(e.source) && shown.has(e.target)),
+    },
+    selection,
+    searchMatches,
+    queryCount: kept.length,
+  };
+}
+
 export function applyFilter(graph: GraphDto, filter: FilterState): GraphDto {
   if (!isFilterActive(filter)) return graph;
-
-  const allIds = new Set(graph.nodes.map((n) => n.unique_id));
-  const { bySource, byTarget } = buildAdjacency(graph.edges);
-
-  // Step 1: apply selector text → candidate set
-  let candidates: Set<string>;
-
-  const selectorText = filter.selector.trim();
-  if (selectorText) {
-    candidates = new Set<string>();
-    for (const rawToken of selectorText.split(/\s+/)) {
-      if (!rawToken) continue;
-      const token = parseToken(rawToken);
-      const seeds = seedsForToken(token, graph.nodes);
-
-      let expanded = seeds;
-      if (token.upstream) {
-        expanded = new Set([...expanded, ...bfsExpand(seeds, allIds, byTarget)]);
-      }
-      if (token.downstream) {
-        expanded = new Set([...expanded, ...bfsExpand(seeds, allIds, bySource)]);
-      }
-      for (const id of expanded) candidates.add(id);
-    }
-  } else {
-    candidates = new Set(allIds);
-  }
-
-  // Step 2: apply dropdown filters (AND between categories, OR within each)
-  const nodeMap = new Map(graph.nodes.map((n) => [n.unique_id, n]));
-
-  const filtered = new Set<string>();
-  for (const id of candidates) {
-    const node = nodeMap.get(id);
-    if (node && matchesDropdownFilters(node, filter)) filtered.add(id);
-  }
-
-  return {
-    nodes: graph.nodes.filter((n) => filtered.has(n.unique_id)),
-    edges: graph.edges.filter((e) => filtered.has(e.source) && filtered.has(e.target)),
-  };
+  return runFilter(graph, filter).graph;
 }

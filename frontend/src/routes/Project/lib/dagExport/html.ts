@@ -4,6 +4,10 @@ import type { FilterState } from '../dagFilter';
 import { NODE_WIDTH } from '../layout';
 import type { ExportHeader, ExportTheme, HtmlIncludes } from './config';
 import filterScript from './htmlFilter.js?raw';
+import queryScript from './queryRuntime.ts?iife';
+import type { SelectableNode } from '../dbtSelect';
+import { toSelectionGraph } from '../dagFilter';
+import type { GraphDto } from '../../../../lib/api';
 import { htmlStyles } from './htmlStyles';
 import runtime from './htmlRuntime.js?raw';
 import type { DagScene, SceneNode } from './scene';
@@ -21,6 +25,11 @@ interface ExportNodeData {
   tags: string[];
   description: string;
   columns: string[];
+  /** Columns not in the schema YAML: name → where they came from (catalog / lineage). */
+  undocumented?: Record<string, string>;
+  source_name: string | null;
+  /** What the selector engine reads (fqn, package, config, …). */
+  sel: SelectableNode;
   /** Box height, for re-layout. */
   h: number;
   /** On-screen position; only for nodes shown when exported. */
@@ -30,6 +39,7 @@ interface ExportNodeData {
 
 export interface FilterData {
   selector: string;
+  search: string;
   resourceTypes: string[];
   materializations: string[];
   tags: string[];
@@ -49,6 +59,9 @@ export interface ExportData {
   initialFilter: FilterData;
   /** Stroke for the edges the runtime draws (the theme's edge color). */
   edgeColor?: string;
+  /** For the selector bar: `package:this` and `--selector` (YAML selectors). */
+  projectName: string | null;
+  selectors: Record<string, { definition: unknown; description?: string }>;
 }
 
 /** Column lineage restricted to the exported nodes, on both ends of every ref. */
@@ -69,6 +82,7 @@ export function pruneLineage(results: LineageResults, keep: Set<string>): Record
 export function toFilterData(filter: FilterState): FilterData {
   return {
     selector: filter.selector,
+    search: filter.search,
     resourceTypes: [...filter.resourceTypes].sort(),
     materializations: [...filter.materializations].sort(),
     tags: [...filter.tags].sort(),
@@ -76,7 +90,7 @@ export function toFilterData(filter: FilterState): FilterData {
   };
 }
 
-const NO_FILTER: FilterData = { selector: '', resourceTypes: [], materializations: [], tags: [], statuses: [] };
+const NO_FILTER: FilterData = { selector: '', search: '', resourceTypes: [], materializations: [], tags: [], statuses: [] };
 
 /** The whole project for a whole-project export: every node (placed or not) and every edge. */
 export interface ProjectGraph {
@@ -92,9 +106,11 @@ export interface ExportDataInput {
   filter: FilterState;
   /** Required when includes.wholeProject; ignored otherwise. */
   project: ProjectGraph | null;
+  /** The project's graph, for the selector engine's YAML selectors and project name. */
+  graph?: GraphDto | null;
 }
 
-export function buildExportData({ scene, includes, lineage, filter, project }: ExportDataInput): ExportData {
+export function buildExportData({ scene, includes, lineage, filter, project, graph }: ExportDataInput): ExportData {
   const whole = includes.wholeProject && project !== null;
   const sceneNodes = whole ? project.nodes : scene.nodes;
   const edgeList = whole
@@ -104,6 +120,8 @@ export function buildExportData({ scene, includes, lineage, filter, project }: E
   const keep = new Set(sceneNodes.map((n) => n.model.unique_id));
   const pruned = includes.columnLineage && lineage ? pruneLineage(lineage, keep) : null;
 
+  const selection = toSelectionGraph({ nodes: sceneNodes.map((n) => n.model), edges: [] });
+  const selFor = new Map(selection.nodes.map((s) => [s.unique_id, s]));
   const nodes: Record<string, ExportNodeData> = {};
   for (const n of sceneNodes) {
     const m = n.model;
@@ -112,6 +130,9 @@ export function buildExportData({ scene, includes, lineage, filter, project }: E
     for (const col of Object.keys(pruned?.[m.unique_id] ?? {})) {
       if (!columns.includes(col)) columns.push(col);
     }
+    const undocumented = Object.fromEntries(m.columns
+      .filter((c) => c.source && c.source !== 'manifest')
+      .map((c) => [c.name, c.source as string]));
     nodes[m.unique_id] = {
       name: m.name,
       type: m.resource_type,
@@ -122,6 +143,9 @@ export function buildExportData({ scene, includes, lineage, filter, project }: E
       tags: m.tags,
       description: m.description,
       columns,
+      ...(Object.keys(undocumented).length > 0 ? { undocumented } : {}),
+      source_name: m.source_name,
+      sel: selFor.get(m.unique_id)!,
       h: n.height,
       ...(shown.has(m.unique_id) ? { x: n.x, y: n.y } : {}),
     };
@@ -135,6 +159,8 @@ export function buildExportData({ scene, includes, lineage, filter, project }: E
     lineage: pruned,
     // A subset export opens with nothing filtered: every node in it is what was on screen
     initialFilter: whole ? toFilterData(filter) : NO_FILTER,
+    projectName: graph?.project_name ?? null,
+    selectors: graph?.selectors ?? {},
   };
 }
 
@@ -183,7 +209,11 @@ export function renderDagHtml(input: HtmlExportInput): string {
 <details${data.options.wholeProject ? '' : ' open'}><summary>Exported with</summary><dl>${rows}</dl></details>
 </header>
 <nav id="filters" aria-label="Filters">
-<input id="selector" type="search" placeholder="Filter: +model, tag:nightly, source:…" aria-label="Selector" spellcheck="false">
+<div id="bars" class="bars">
+<label class="bar" data-bar="selector"><span class="bar-icon" aria-hidden="true">dbt</span><input id="selector" type="search" placeholder="dbt selector: +model tag:nightly --exclude …" data-mini="Selector" aria-label="dbt selector" spellcheck="false"></label>
+<label class="bar" data-bar="search"><span class="bar-icon" aria-hidden="true">⌕</span><input id="query" type="search" placeholder="Search models &amp; columns…" data-mini="Search" aria-label="Search models and columns" spellcheck="false"></label>
+</div>
+<span id="selector-error" hidden></span>
 <span id="dropdowns"></span>
 <button id="clear" type="button" hidden>✕ Clear</button>
 <button id="reset" type="button" hidden title="Back to the filters this was exported with">Reset</button>
@@ -202,6 +232,7 @@ export function renderDagHtml(input: HtmlExportInput): string {
 </main>
 <script type="application/json" id="dag-data">${jsonForScript(data)}</script>
 <script>${dagreBundle}</script>
+<script>${queryScript}</script>
 <script>${filterScript}</script>
 <script>${runtime}</script>
 </body>

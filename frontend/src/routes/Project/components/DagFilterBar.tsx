@@ -3,6 +3,9 @@ import { PageTitle } from './PageHeader';
 import { X, FlaskConical, Lock, Download, Timer } from 'lucide-react';
 import type { GraphDto } from '../../../lib/api';
 import { type FilterState, emptyFilter, isFilterActive, getAvailableFilters } from '../lib/dagFilter';
+import type { FilterRun } from '../lib/dagFilter';
+import type { DbtSelectState } from '../lib/useDagSelection';
+import { DagQueryBars } from './DagQueryBars';
 import { ProFeatureButton } from '../../../components/ProFeatureButton';
 import { DagFiltersMenu } from './DagFiltersMenu';
 import { DagOverlaysMenu, type DagOverlay } from './DagOverlaysMenu';
@@ -13,6 +16,10 @@ interface DagFilterBarProps {
   filter: FilterState;
   onChange: (f: FilterState) => void;
   nodeCount: number;
+  /** The selector + search result (null when nothing filters). */
+  run: FilterRun | null;
+  dbt: DbtSelectState;
+  onSubmitSelector: () => void;
   compiling: boolean;
   onRefresh: () => void;
   onNewModel: () => void;
@@ -39,6 +46,9 @@ export default function DagFilterBar({
   filter,
   onChange,
   nodeCount,
+  run,
+  dbt,
+  onSubmitSelector,
   compiling,
   onRefresh,
   onNewModel,
@@ -62,6 +72,8 @@ export default function DagFilterBar({
   );
 
   const anyActive = isFilterActive(filter);
+  const querying = filter.selector.trim() !== '' || filter.search.trim() !== '';
+  const hidden = querying && run ? run.queryCount - nodeCount : 0;
 
   const set = <K extends keyof FilterState>(key: K, value: FilterState[K]) =>
     onChange({ ...filter, [key]: value });
@@ -81,13 +93,15 @@ export default function DagFilterBar({
     <div className="flex items-center gap-2 px-4 py-2 bg-surface-panel border-b border-gray-800 flex-wrap">
       <PageTitle page="dag" />
       <span className="w-px h-4 mx-1 bg-gray-700" aria-hidden="true" />
-      {/* Text selector input */}
-      <input
-        type="search"
-        placeholder="Filter: +model, tag:nightly, source:…"
-        value={filter.selector}
-        onChange={(e) => set('selector', e.target.value)}
-        className="flex-1 min-w-[180px] bg-surface-elevated border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+      <DagQueryBars
+        selector={filter.selector}
+        search={filter.search}
+        onSelectorChange={(v) => set('selector', v)}
+        onSearchChange={(v) => set('search', v)}
+        selection={run?.selection ?? null}
+        dbt={dbt}
+        onSubmitSelector={onSubmitSelector}
+        searchMatchCount={filter.search.trim() && run ? run.searchMatches.size : null}
       />
 
       <DagFiltersMenu
@@ -109,8 +123,10 @@ export default function DagFilterBar({
         </button>
       )}
 
-      {/* Node count */}
-      <span className="text-xs text-gray-500 shrink-0">{nodeCount} nodes</span>
+      {/* Node count; what the Filters menu hides from the selector / search result */}
+      <span className="text-xs text-gray-500 shrink-0" title={hidden > 0 ? 'Change the Filters menu to show them' : undefined}>
+        {nodeCount} nodes{hidden > 0 && <span className="text-gray-600"> · {hidden} hidden by filters</span>}
+      </span>
 
       {/* Compiling spinner */}
       {compiling && (

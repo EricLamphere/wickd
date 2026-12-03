@@ -28,6 +28,12 @@ const STATUS_DOT: Record<string, string> = {
   warn: 'bg-yellow-400',
 };
 
+function undocumentedTitle(source: string | undefined): string {
+  return source === 'lineage'
+    ? 'Undocumented: found in the compiled SQL by column lineage, not in your schema YAML'
+    : 'Undocumented: in the warehouse (catalog.json, from the last docs generate), not in your schema YAML';
+}
+
 interface Props extends NodeProps {
   data: {
     model: ModelNode;
@@ -39,11 +45,14 @@ interface Props extends NodeProps {
     duration?: NodeDurationData;
     /** metric nodes with a monitor (Pro): worst latest status */
     monitor?: MetricMonitorState;
+    /** columns the DAG search matched (plan 35): highlighted, list opened */
+    searchColumns?: string[];
   };
 }
 
 function ModelNodeComponent({ data, selected }: Props) {
-  const { model, dimmed, expanded, coverage, unitTests, duration, monitor } = data;
+  const { model, dimmed, expanded, coverage, unitTests, duration, monitor, searchColumns } = data;
+  const searchHits = searchColumns ? new Set(searchColumns) : null;
   const { activeColumnSels, relatedColumnsMap, onColumnClick, onToggleExpand } = useColumnLineage();
 
   const ring = STATUS_RING[model.status] ?? STATUS_RING.idle;
@@ -162,14 +171,17 @@ function ModelNodeComponent({ data, selected }: Props) {
             {model.columns.map((col) => {
               const isActive = activeColumnSels.has(`${uid}::${col.name}`);
               const isRelated = !isActive && (relatedColumns?.has(col.name) ?? false);
+              const isSearchHit = !isActive && !isRelated && (searchHits?.has(col.name) ?? false);
+              const undocumented = col.source === 'catalog' || col.source === 'lineage';
               const cvg = coverage?.columnsMap.get(col.name);
               const bucket = coverage && !isActive && !isRelated ? bucketFor(cvg?.count ?? 0) : null;
               const cc = bucket ? COVERAGE_CLASS[bucket] : null;
-              const rowTitle = coverage
+              const testTitle = coverage
                 ? cvg
                   ? `${cvg.count} test${cvg.count !== 1 ? 's' : ''}${cvg.testTypes.length ? ': ' + cvg.testTypes.join(', ') : ''}`
                   : 'untested'
                 : undefined;
+              const rowTitle = [undocumented ? undocumentedTitle(col.source) : null, testTitle].filter(Boolean).join(' · ') || undefined;
               return (
                 <div
                   key={col.name}
@@ -185,9 +197,13 @@ function ModelNodeComponent({ data, selected }: Props) {
                       ? 'bg-brand-500/20 text-white ring-1 ring-brand-500/40'
                       : isRelated
                         ? 'text-gray-100 font-semibold bg-zinc-700/50 hover:bg-zinc-700'
-                        : cc
-                          ? `${cc.bg} ${cc.text} hover:brightness-110`
-                          : 'text-gray-400 hover:bg-zinc-700 hover:text-gray-300'}
+                        : isSearchHit
+                          ? 'bg-amber-950/40 text-amber-200 ring-1 ring-amber-900/60 hover:brightness-110'
+                          : cc
+                            ? `${cc.bg} ${cc.text} hover:brightness-110`
+                            : undocumented
+                              ? 'text-gray-500 italic hover:bg-zinc-700 hover:text-gray-300'
+                              : 'text-gray-400 hover:bg-zinc-700 hover:text-gray-300'}
                   `}
                 >
                   <span className="truncate flex items-center gap-1">
@@ -199,7 +215,9 @@ function ModelNodeComponent({ data, selected }: Props) {
                     )}
                     {col.name}
                   </span>
-                  {col.data_type && (
+                  {undocumented ? (
+                    <span className="text-[8px] text-gray-600 shrink-0 font-sans not-italic">undoc.</span>
+                  ) : col.data_type && (
                     <span className="text-[8px] text-gray-600 shrink-0 font-sans">{col.data_type}</span>
                   )}
                 </div>
@@ -222,6 +240,7 @@ export default memo(ModelNodeComponent, (prev, next) => {
     prev.data.coverage === next.data.coverage &&
     prev.data.unitTests?.count === next.data.unitTests?.count &&
     prev.data.unitTests?.failed === next.data.unitTests?.failed &&
-    prev.data.duration === next.data.duration
+    prev.data.duration === next.data.duration &&
+    prev.data.searchColumns === next.data.searchColumns
   );
 });

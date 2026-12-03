@@ -1,0 +1,28 @@
+version: 2
+models:
+  - name: fct_revenue
+    columns:
+      - name: id
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+exposures:
+  - name: revenue_dashboard
+    type: dashboard
+    owner: {name: fin, email: fin@example.com}
+    depends_on: [ref('fct_revenue'), ref('fct_charges')]
+  - name: customer_app
+    type: application
+    owner: {name: core, email: core@example.com}
+    depends_on: [ref('customer_orders')]
+unit_tests:
+  - name: test_revenue_unit
+    model: fct_revenue
+    given:
+      - input: ref('stg_orders')
+        rows: [{id: 1}]
+      - input: ref('stg_payments')
+        rows: [{id: 1}]
+    expect:
+      rows: [{id: 1, payment_id: 1}]

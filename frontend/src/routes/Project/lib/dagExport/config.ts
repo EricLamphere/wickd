@@ -35,8 +35,10 @@ function listOrAll(values: Set<string>): string {
 /** The on-screen DAG filter as label/value rows, in the filter bar's order. */
 export function describeFilter(filter: FilterState): HeaderRow[] {
   const selector = filter.selector.trim();
+  const search = filter.search.trim();
   return [
     { label: 'Selector', value: selector || 'None' },
+    ...(search ? [{ label: 'Search', value: search }] : []),
     { label: 'Types', value: listOrAll(filter.resourceTypes) },
     { label: 'Materializations', value: listOrAll(filter.materializations) },
     { label: 'Tags', value: listOrAll(filter.tags) },

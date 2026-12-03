@@ -1,15 +1,17 @@
 // The Runs page detail panel's Log tab: the invocation's captured dbt output, colored by line
-// (ANSI codes stripped), with Copy and Download (written by POST /exports/log, since the desktop
+// (ANSI codes stripped), live while the run is going (run_log lines for this invocation are merged
+// into the fetched file), with Copy and Download (written by POST /exports/log, since the desktop
 // webview has no download manager).
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download } from 'lucide-react';
 import { api, type RunInvocationDto } from '../../../lib/api';
 import { stripAnsi } from '../../../lib/ansi';
 import { alertError } from '../../../lib/dialogs';
 import { logLineTone, type LogTone } from '../../../lib/logLineTone';
+import { useProjectEvents } from '../../../lib/sse';
 import { ExportChartModal } from '../Metrics/chartMenu/ExportChartModal';
-import { runLogFilename, runLogText } from './runLog';
+import { mergeLiveLines, runLogFilename, runLogText } from './runLog';
 
 const RUN_LOG_TONE_CLASS: Record<LogTone | 'none', string> = {
   error: 'text-red-400',
@@ -30,10 +32,19 @@ interface RunLogTabProps {
 export function RunLogTab({ projectId, invocation }: RunLogTabProps) {
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const qc = useQueryClient();
   const { data, isLoading } = useQuery<{ lines: string[] }>({
     queryKey: ['run-invocation-log', projectId, invocation.id],
     queryFn: () => api.runHistory.log(projectId, invocation.id),
   });
+  const live = useLiveRunLines(projectId, invocation.id);
+
+  // The finished run's file is the authoritative log
+  useProjectEvents(projectId, useCallback((event) => {
+    if (event.type === 'run_history_changed') {
+      qc.invalidateQueries({ queryKey: ['run-invocation-log', projectId, invocation.id] });
+    }
+  }, [projectId, invocation.id, qc]));
 
   useEffect(() => {
     if (!copied) return;
@@ -41,7 +52,8 @@ export function RunLogTab({ projectId, invocation }: RunLogTabProps) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const lines = data?.lines ?? [];
+  const lines = mergeLiveLines(data?.lines ?? [], live);
+  const follow = useFollowScroll(lines.length, invocation.id);
   const text = runLogText(invocation.cli_command, lines);
 
   const copy = async () => {
@@ -65,13 +77,7 @@ export function RunLogTab({ projectId, invocation }: RunLogTabProps) {
           <Download className="w-3 h-3" />Download
         </button>
       </div>
-      <div className="flex-1 overflow-auto bg-surface-app font-mono text-xs text-gray-300 p-4">
-        {invocation.cli_command && (
-          <div className="mb-3 pb-3 border-b border-gray-800">
-            <span className="text-gray-500">$ </span>
-            <span className="text-brand-300">{invocation.cli_command}</span>
-          </div>
-        )}
+      <div ref={follow.ref} onScroll={follow.onScroll} className="flex-1 overflow-auto bg-surface-app font-mono text-xs text-gray-300 p-4">
         {isLoading ? (
           <span className="text-gray-500">Loading…</span>
         ) : lines.length === 0 ? (
@@ -95,4 +101,48 @@ export function RunLogTab({ projectId, invocation }: RunLogTabProps) {
       )}
     </div>
   );
+}
+
+/** `run_log` lines of this invocation received since the tab opened (reset per invocation). */
+function useLiveRunLines(projectId: number, invocationId: number): readonly string[] {
+  const [live, setLive] = useState<{ id: number; lines: readonly string[] }>({ id: invocationId, lines: [] });
+  const idRef = useRef(invocationId);
+  idRef.current = invocationId;
+
+  useProjectEvents(projectId, useCallback((event) => {
+    if (event.type !== 'run_log') return;
+    const { line, invocation_id } = event.data as { line: string; invocation_id?: number | null };
+    if (invocation_id == null || invocation_id !== idRef.current) return;
+    setLive((prev) => (prev.id === invocation_id
+      ? { id: prev.id, lines: [...prev.lines, line] }
+      : { id: invocation_id, lines: [line] }));
+  }, []));
+
+  return live.id === invocationId ? live.lines : [];
+}
+
+// Within this many px of the bottom counts as "at the bottom" (keeps following)
+const FOLLOW_SLACK_PX = 40;
+
+/**
+ * Terminal-style scrolling: stays pinned to the bottom as lines arrive, stops once the user
+ * scrolls up, resumes when they scroll back down. A different invocation starts pinned again.
+ */
+function useFollowScroll(lineCount: number, resetKey: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+
+  useEffect(() => { following.current = true; }, [resetKey]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+  }, [lineCount, resetKey]);
+
+  const onScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    following.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_SLACK_PX;
+  }, []);
+
+  return { ref, onScroll };
 }

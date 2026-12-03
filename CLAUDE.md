@@ -151,7 +151,7 @@ finally:
 | Type | Topic | Meaning |
 |------|-------|---------|
 | `run_started` | project | dbt command started; payload `command`, `label` (command + subcommand words, e.g. `source freshness`), `select`, `started_at`, `trigger` (manual/schedule/rerun), `schedule_id`, `invocation_id` (Runs page row, null when not recorded), `command_line` (the command as typed, no `--profiles-dir`) |
-| `run_log` | project | one line of stdout/stderr; frontend parses to update RunPanel DAG |
+| `run_log` | project | one line of stdout/stderr (`line`, `invocation_id`); frontend parses to update RunPanel DAG; Runs page Log tab appends it live |
 | `run_finished` | project | dbt process exited |
 | `run_error` | project | dbt executable not found |
 | `statuses_changed` | project | model_statuses updated in DB |

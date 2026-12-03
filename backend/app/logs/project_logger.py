@@ -5,6 +5,7 @@ them as `project_log` SSE events on the project bus topic.
 
 import asyncio
 import contextvars
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from app.logging_setup import get_logger
 log = get_logger(__name__)
 
 _GITIGNORE_CONTENT = "*\n"
+# dbt colors its output; the log is shown as plain text, so color codes are dropped
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 def _ensure_log_dir(project_path: str) -> Path:
@@ -32,6 +35,7 @@ def append_project_log(project_path: str, line: str, project_id: int | None = No
     Pass project_id to also publish a `project_log` SSE event so the frontend
     updates in real time without polling.
     """
+    line = _ANSI.sub("", line)
     try:
         log_dir = _ensure_log_dir(project_path)
         log_file = log_dir / "project_logs.log"

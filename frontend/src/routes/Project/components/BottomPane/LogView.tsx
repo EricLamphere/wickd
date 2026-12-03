@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { stripAnsi } from '../../../../lib/ansi';
 import { logLineTone, type LogTone } from '../../../../lib/logLineTone';
 
 interface LogViewProps {
@@ -70,5 +71,6 @@ const TONE_CLASS: Record<LogTone, string> = {
 
 function LogLine({ line }: { line: string }) {
   const tone = logLineTone(line);
-  return <div className={tone ? TONE_CLASS[tone] : undefined}>{line}</div>;
+  // stripAnsi: logs written before color codes were dropped on write still carry them
+  return <div className={tone ? TONE_CLASS[tone] : undefined}>{stripAnsi(line)}</div>;
 }

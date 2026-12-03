@@ -5,6 +5,7 @@ import { api } from '../../../../lib/api';
 import { apiErrorMessage } from '../../../../lib/slimBuild';
 import { useProjectEvents } from '../../../../lib/sse';
 import { BuildCommand } from './BuildCommand';
+import { effectiveCommand, type CommandDraft } from './commandDraft';
 import { BuildConfig, type BuildOptions } from './BuildConfig';
 import { BuildDifferences } from './BuildDifferences';
 import { BuildNodes, nodeCountsLabel } from './BuildNodes';
@@ -62,6 +63,11 @@ export function BuildImpactedDialog({ projectId, scope, base, shown, shownLabel,
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const plan = useBuildPlan(projectId, options, shown, scope, base);
+  // the user's edit of the command; a newly generated command replaces it
+  const [draft, setDraft] = useState<CommandDraft | null>(null);
+  const generated = plan.loading ? null : plan.command;
+  const command = effectiveCommand(draft, generated);
+  const canRun = !running && !plan.loading && (command.edited ? !!command.text.trim() : !!plan.request);
 
   const change = (next: BuildOptions) => {
     setOptions(next);
@@ -76,11 +82,12 @@ export function BuildImpactedDialog({ projectId, scope, base, shown, shownLabel,
   }, [lineageNeeded, refresh]));
 
   const run = async () => {
-    if (!plan.request) return;
+    if (!canRun) return;
     setRunning(true);
     setRunError(null);
     try {
-      await api.runs.build(projectId, '', 'only', plan.request.opts, plan.request.select);
+      if (command.edited) await api.runs.custom(projectId, command.text.trim());
+      else if (plan.request) await api.runs.build(projectId, '', 'only', plan.request.opts, plan.request.select);
       onStarted?.();
       onClose();
     } catch (err) {
@@ -116,7 +123,11 @@ export function BuildImpactedDialog({ projectId, scope, base, shown, shownLabel,
 
           <div className="flex flex-col gap-5 min-w-0 min-h-0 overflow-hidden px-5 py-4">
             <Section title="Command">
-              <BuildCommand command={plan.loading ? null : plan.command}
+              <BuildCommand command={generated === null ? null : command.text}
+                edited={command.edited}
+                onEdit={(text) => generated !== null && setDraft({ base: generated, text })}
+                onReset={() => setDraft(null)}
+                onSubmit={run}
                 note={options.source === 'prod' && plan.preview ? `Compared with ${plan.preview.state.kind === 'path' ? plan.preview.state.folder : `${plan.preview.state.ref} @ ${plan.preview.state.sha}`}.` : undefined} />
               {notes.map((note) => (
                 <p key={note} className="flex items-start gap-1.5 text-xs text-amber-300">
@@ -157,7 +168,7 @@ export function BuildImpactedDialog({ projectId, scope, base, shown, shownLabel,
           )}
           {runError && <span className="text-xs text-red-400 truncate">{runError}</span>}
           <button onClick={onClose} className="ml-auto px-3 py-1.5 text-xs rounded text-gray-400 hover:bg-gray-800 hover:text-gray-200">Cancel</button>
-          <button onClick={run} disabled={running || plan.loading || !plan.request}
+          <button onClick={run} disabled={!canRun}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded bg-brand-600 text-white font-medium hover:bg-brand-500 disabled:opacity-40">
             {running ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
             Run build

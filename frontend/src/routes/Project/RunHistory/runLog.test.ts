@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runLogFilename, runLogText } from './runLog';
+import { mergeLiveLines, runLogFilename, runLogText } from './runLog';
 
 describe('runLogText', () => {
   it('puts the command first and strips color codes', () => {
@@ -19,5 +19,29 @@ describe('runLogFilename', () => {
     expect(runLogFilename('run-operation', 7)).toBe('dbt-run-operation-run-7');
     expect(runLogFilename('source freshness', 3)).toBe('dbt-source-freshness-run-3');
     expect(runLogFilename('', 1)).toBe('dbt-run-run-1');
+  });
+});
+
+describe('mergeLiveLines', () => {
+  it('appends live lines the file does not have yet', () => {
+    expect(mergeLiveLines(['a', 'b', 'c'], ['c', 'd'])).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('adds nothing once the file holds every live line', () => {
+    expect(mergeLiveLines(['a', 'b', 'c'], ['b', 'c'])).toEqual(['a', 'b', 'c']);
+  });
+
+  it('appends all live lines when the file was read before any arrived', () => {
+    expect(mergeLiveLines(['a'], ['b', 'c'])).toEqual(['a', 'b', 'c']);
+    expect(mergeLiveLines([], ['b'])).toEqual(['b']);
+  });
+
+  it('matches the longest overlap, so repeated lines are kept', () => {
+    expect(mergeLiveLines(['x', '', ''], ['', '', 'y'])).toEqual(['x', '', '', 'y']);
+  });
+
+  it('returns the file as is without live lines', () => {
+    const fetched = ['a'];
+    expect(mergeLiveLines(fetched, [])).toBe(fetched);
   });
 });

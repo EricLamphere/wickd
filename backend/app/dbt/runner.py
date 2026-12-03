@@ -354,7 +354,7 @@ class DbtRunner:
                     break
                 line = raw.decode(errors="replace").rstrip("\n")
                 await bus.publish(
-                    Event(topic=topic, type="run_log", data={"line": line})
+                    Event(topic=topic, type="run_log", data={"line": line, "invocation_id": req.invocation_id})
                 )
                 append_project_log(str(req.project_path), line, pid)
                 yield ("stdout", line)

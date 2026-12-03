@@ -6,6 +6,8 @@ import { useStickyTab } from '../../../lib/useUrlTab';
 import { CommandBadge } from '../components/CommandBadge';
 import { useOpenInFiles } from '../lib/openInFiles';
 import { FailedTestRow } from './FailedTestRow';
+import { invocationCommandLine } from './commandLine';
+import { RunCommandLine } from './RunCommandLine';
 import { RunLogTab } from './RunLogTab';
 import { RunTimeline } from './RunTimeline';
 import { TrendRow } from './TrendRow';
@@ -69,7 +71,6 @@ export function DetailPanel({ projectId, invocation, onRerun, onRetry, onSchedul
       <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-gray-800">
         <div className="flex items-center gap-2 min-w-0">
           <CommandBadge command={invocation.command} />
-          <span className="text-xs text-gray-400 truncate">{invocation.selector ?? 'all models'}</span>
           <StatusBadge status={invocation.status} />
         </div>
         <div className="flex items-center gap-1.5">
@@ -81,6 +82,8 @@ export function DetailPanel({ projectId, invocation, onRerun, onRetry, onSchedul
           <RerunButton size="md" onClick={(e) => { e.stopPropagation(); onRerun(invocation.id); }} />
         </div>
       </div>
+
+      <RunCommandLine command={invocationCommandLine(invocation.cli_command, invocation.command, invocation.selector)} />
 
       {/* Meta row */}
       <div className="shrink-0 flex gap-5 px-4 py-2 border-b border-gray-800 text-xs text-gray-500">

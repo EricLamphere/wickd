@@ -1,6 +1,7 @@
 import asyncio
 import json
 import shlex
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -87,7 +88,9 @@ def _invocation_log_path(project_path: Path, invocation_id: int) -> Path:
     gitignore = project_path / "logs" / ".gitignore"
     if not gitignore.exists():
         gitignore.write_text("*\n", encoding="utf-8")
-    return log_dir / f"{invocation_id}.log"
+    # The suffix keeps names unique: wickd installs with separate databases (dev server, desktop
+    # app) share the project folder and reuse ids, and a reused name appended to another run's log
+    return log_dir / f"{invocation_id}-{uuid.uuid4().hex[:8]}.log"
 
 
 async def _trim_node_history(session: AsyncSession, project_id: int, unique_id: str) -> None:
@@ -369,6 +372,7 @@ async def _run_invocation(
         with log_path.open("a", encoding="utf-8") as lf:
             async for _kind, line in runner.stream(req):
                 lf.write(line + "\n")
+                lf.flush()  # the Runs page Log tab reads the file mid-run, then appends run_log lines
     except Exception:
         log.exception("dbt_invocation_failed", project_id=project.id, invocation_id=invocation_id)
         run_error = True

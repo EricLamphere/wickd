@@ -84,3 +84,13 @@ def test_load_catalog_caches_and_rereads_on_change(tmp_path: Path) -> None:
     assert set(load_catalog(path).by_node) == {"model.p.x"}
     path.write_text("{broken")
     assert load_catalog(path) is None
+
+
+def test_column_names_by_node() -> None:
+    from app.dbt.catalog_columns import column_names, parse_catalog
+
+    parsed = parse_catalog({"nodes": {"model.p.a": {"columns": {
+        "B": {"name": "B", "index": 2, "type": "int"}, "a": {"name": "a", "index": 1, "type": "text"}}}},
+        "sources": {"source.p.s.t": {"columns": {}}}})
+    assert column_names(parsed) == {"model.p.a": ("a", "B")}
+    assert column_names(None) is None

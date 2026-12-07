@@ -23,10 +23,17 @@ from app.dbt.lineage_cache import (
     current_tracer,
     latest_done,
     latest_snapshot,
+    lineage_catalog,
     manifest_path,
     staleness,
 )
-from app.dbt.lineage_freshness import JobPlan, carry_over, current_fingerprint, plan_jobs
+from app.dbt.lineage_freshness import (
+    JobPlan,
+    carry_over,
+    catalog_key,
+    current_fingerprint,
+    plan_jobs,
+)
 from app.events.bus import Event, bus
 from app.licensing.gating import require_pro
 from app.logging_setup import get_logger
@@ -359,8 +366,11 @@ async def _compile_then_run_column_lineage(
     # Fingerprint before building jobs: if the manifest changes in between, the stored
     # fingerprint is the older one and the snapshot reads as stale (never falsely fresh).
     fingerprint = await loop.run_in_executor(None, current_fingerprint, manifest_path)
+    # catalog.json's columns complete undocumented sources and `select *` column lists (Pro builds
+    # that read it); read before the jobs, for the same never-falsely-fresh reason.
+    catalog = await lineage_catalog(project_path, project_id)
     try:
-        jobs: list[LineageJob] = await loop.run_in_executor(None, prepare_lineage_jobs, manifest_path)
+        jobs: list[LineageJob] = await loop.run_in_executor(None, prepare_lineage_jobs, manifest_path, catalog)
     except ColumnLineageUnavailable as exc:
         await _fail(str(exc))
         return
@@ -386,7 +396,7 @@ async def _compile_then_run_column_lineage(
 
     await _run_column_lineage(
         project_id, snap_id, plan, previous_data, manifest_mtime,
-        fingerprint.to_json(tracer) if fingerprint is not None else "",
+        fingerprint.to_json(tracer, catalog_key(catalog)) if fingerprint is not None else "",
     )
 
 

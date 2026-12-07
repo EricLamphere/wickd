@@ -59,11 +59,14 @@ from app.events.bus import bus
 from app.licensing import entitlements
 from app.main import app
 
+CATALOGS_SEEN: list = []
 
-def _fake_prepare_lineage_jobs(manifest_path: Path) -> list[LineageJob]:
+
+def _fake_prepare_lineage_jobs(manifest_path: Path, catalog=None) -> list[LineageJob]:
     """Reproduces exactly what the real algorithm would compute for
     _make_manifest()'s fixture data (orders.order_id <- stg_orders.order_id),
-    without depending on sqlglot or wickd_pro."""
+    without depending on sqlglot or wickd_pro. Records the catalog columns it's given."""
+    CATALOGS_SEEN.append(catalog)
     data = json.loads(manifest_path.read_text())
     if "model.proj.orders" not in data.get("nodes", {}):
         return []
@@ -124,6 +127,8 @@ def _fake_algorithm(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(column_lineage_module, "supports_transform_kinds", _supports_rows)
     monkeypatch.setattr(column_lineage_module, "trace_job_structure", _fake_trace_job_structure)
     monkeypatch.setattr(column_lineage_module, "supports_structure", _supports_rows)
+    monkeypatch.setattr(column_lineage_module, "supports_catalog", lambda: False)
+    CATALOGS_SEEN.clear()
     import app.api.column_lineage as api_module
     monkeypatch.setattr(api_module, "prepare_lineage_jobs", _fake_prepare_lineage_jobs)
     monkeypatch.setattr(api_module, "trace_job_structure", _fake_trace_job_structure)
@@ -709,3 +714,45 @@ class TestEntitlementGating:
     ) -> None:
         r = await client.get("/api/projects/1/column-lineage/1")
         assert r.status_code == 403
+
+
+def _write_catalog(target: Path, columns: dict[str, list[str]], generated_at: str = "t1") -> None:
+    catalog = {
+        "metadata": {"generated_at": generated_at},
+        "nodes": {uid: {"columns": {c: {"name": c, "index": i, "type": "text"} for i, c in enumerate(cols)}}
+                  for uid, cols in columns.items()},
+        "sources": {},
+    }
+    path = target / "catalog.json"
+    path.write_text(json.dumps(catalog))
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))
+
+
+async def test_scan_reads_catalog_columns_and_new_ones_mark_it_stale(
+    client: AsyncClient, db_session: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pro builds that read catalog.json get its columns; regenerating docs with the same columns
+    keeps the cache, new columns make it stale."""
+    from app.config import settings
+
+    monkeypatch.setattr(column_lineage_module, "supports_catalog", lambda: True)
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    proj_dir = tmp_path / "proj_catalog"
+    (proj_dir / "target").mkdir(parents=True)
+    _make_manifest(proj_dir / "target")
+    _write_catalog(proj_dir / "target", {"model.proj.stg_orders": ["order_id", "_loaded_at"]})
+    pid = await _seed_project(db_session, str(proj_dir))
+
+    assert (await client.post(f"/api/projects/{pid}/column-lineage/start")).status_code == 202
+    await _wait_for_done(client, pid)
+    assert CATALOGS_SEEN[-1] == {"model.proj.stg_orders": ("order_id", "_loaded_at")}
+    assert (await client.get(f"/api/projects/{pid}/column-lineage")).json()["stale"] is False
+
+    _write_catalog(proj_dir / "target", {"model.proj.stg_orders": ["order_id", "_loaded_at"]}, generated_at="t2")
+    assert (await client.get(f"/api/projects/{pid}/column-lineage")).json()["stale"] is False
+
+    _write_catalog(proj_dir / "target", {"model.proj.stg_orders": ["order_id", "_loaded_at", "_file"]})
+    body = (await client.get(f"/api/projects/{pid}/column-lineage")).json()
+    assert body["stale"] is True
+    assert body["stale_reason"] == "catalog.json's columns changed since this was loaded."

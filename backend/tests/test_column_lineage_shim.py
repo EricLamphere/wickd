@@ -100,3 +100,19 @@ def test_supports_structure_without_pro(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(shim, "_pro", _missing)
     assert shim.supports_structure() is False
+
+
+def test_prepare_lineage_jobs_passes_the_catalog_to_pro_builds_that_take_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list = []
+    pro = SimpleNamespace(SUPPORTS_CATALOG=True, prepare_lineage_jobs=lambda path, catalog=None: seen.append(catalog) or [])
+    monkeypatch.setattr(shim, "_pro", lambda: pro)
+    assert shim.supports_catalog() is True
+    shim.prepare_lineage_jobs("m.json", {"source.p.s.t": ("a", "b")})
+    assert seen == [{"source.p.s.t": ("a", "b")}]
+
+
+def test_prepare_lineage_jobs_omits_the_catalog_for_older_pro_builds(monkeypatch: pytest.MonkeyPatch) -> None:
+    pro = SimpleNamespace(prepare_lineage_jobs=lambda path: ["job"])
+    monkeypatch.setattr(shim, "_pro", lambda: pro)
+    assert shim.supports_catalog() is False
+    assert shim.prepare_lineage_jobs("m.json", {"source.p.s.t": ("a",)}) == ["job"]

@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import ColumnLineageSnapshot
 from app.dbt import column_lineage
-from app.dbt.lineage_freshness import current_fingerprint, stale_reason, tracer_key
+from app.dbt.catalog_columns import column_names, project_catalog
+from app.dbt.lineage_freshness import catalog_key, current_fingerprint, stale_reason, tracer_key
 
 
 def manifest_path(project_path: str | Path) -> Path:
@@ -45,13 +46,22 @@ async def latest_done(session: AsyncSession, project_id: int) -> ColumnLineageSn
     return result.scalar_one_or_none()
 
 
+async def lineage_catalog(project_path: str | Path, project_id: int) -> dict[str, tuple[str, ...]] | None:
+    """The catalog.json columns column lineage traces with: unique_id → column names. None when
+    there's no catalog or the installed Pro build can't use one."""
+    if not column_lineage.supports_catalog():
+        return None
+    return column_names(await asyncio.to_thread(project_catalog, Path(project_path), project_id))
+
+
 async def staleness(project_path: str | Path, snap: ColumnLineageSnapshot) -> str | None:
-    """Why `snap` no longer matches the project's manifest, or None if it's current.
-    A missing or unreadable manifest can't prove it stale, so it counts as current."""
+    """Why `snap` no longer matches the project's manifest (or catalog columns), or None if it's
+    current. A missing or unreadable manifest can't prove it stale, so it counts as current."""
     fingerprint = await asyncio.to_thread(current_fingerprint, manifest_path(project_path))
     if fingerprint is None:
         return None
-    return stale_reason(snap.fingerprint_json, fingerprint, current_tracer())
+    catalog = catalog_key(await lineage_catalog(project_path, snap.project_id))
+    return stale_reason(snap.fingerprint_json, fingerprint, current_tracer(), catalog)
 
 
 async def usable_snapshot(

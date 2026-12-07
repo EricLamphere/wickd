@@ -8,6 +8,8 @@ command, even when nothing changed. Instead:
   columns, parents, source file checksum) plus a hash of its compiled SQL. A selective command
   (`dbt run -s x`) strips compiled_code from every other node, so compiled SQL is compared only
   when both sides have it; when it's missing, the file checksum and the macros stand in for it.
+- **Catalog columns** (Pro builds that read catalog.json): the snapshot also records a hash of the
+  column names it was traced with, so new columns in a regenerated catalog mark it stale.
 - **Incremental refresh**: trace_job() is a pure function of its LineageJob, so a job whose key
   (its inputs) matches the previous snapshot's reuses that model's results instead of re-tracing.
 
@@ -17,6 +19,7 @@ memoized manifest read.
 
 import hashlib
 import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import metadata
@@ -69,8 +72,19 @@ class Fingerprint:
     # uid → [metadata hash, compiled SQL hash or None]
     nodes: dict[str, list[str | None]] = field(default_factory=dict)
 
-    def to_json(self, tracer: str) -> str:
-        return json.dumps({"tracer": tracer, "adapter": self.adapter, "macros": self.macros, "nodes": self.nodes})
+    def to_json(self, tracer: str, catalog: str = "") -> str:
+        """`catalog`: catalog_key() of the catalog columns the scan used ('' = none)."""
+        return json.dumps({
+            "tracer": tracer, "adapter": self.adapter, "macros": self.macros, "nodes": self.nodes, "catalog": catalog,
+        })
+
+
+def catalog_key(columns: Mapping[str, Sequence[str]] | None) -> str:
+    """Hash of catalog.json's column names per node, as column lineage used them; '' without a
+    catalog. Only names count, so regenerating docs with the same columns keeps lineage fresh."""
+    if not columns:
+        return ""
+    return _sha(sorted((uid, list(cols)) for uid, cols in columns.items()))
 
 
 def _node_meta(uid: str, raw: dict, parents: list[str]) -> str:
@@ -111,8 +125,9 @@ def _plural(count: int, noun: str) -> str:
     return f"{count} {noun}{'' if count == 1 else 's'}"
 
 
-def stale_reason(stored_json: str | None, current: Fingerprint, tracer: str) -> str | None:
-    """Why a snapshot traced from `stored_json` no longer matches the current manifest, or None if it does."""
+def stale_reason(stored_json: str | None, current: Fingerprint, tracer: str, catalog: str = "") -> str | None:
+    """Why a snapshot traced from `stored_json` no longer matches the current manifest (and
+    catalog columns, `catalog` = catalog_key()), or None if it does."""
     try:
         stored = json.loads(stored_json or "")
     except ValueError:
@@ -123,6 +138,8 @@ def stale_reason(stored_json: str | None, current: Fingerprint, tracer: str) -> 
         return "wickd's lineage engine was updated since this was loaded."
     if stored.get("adapter") != current.adapter:
         return "The project's adapter changed."
+    if (stored.get("catalog") or "") != catalog:
+        return "catalog.json's columns changed since this was loaded."
 
     old: dict = stored["nodes"]
     added = current.nodes.keys() - old.keys()

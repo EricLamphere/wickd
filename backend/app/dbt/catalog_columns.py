@@ -103,6 +103,14 @@ def load_catalog(path: Path) -> CatalogColumns | None:
     return parsed
 
 
+def column_names(catalog: CatalogColumns | None) -> dict[str, tuple[str, ...]] | None:
+    """unique_id → its warehouse column names, in table order (nodes the catalog lists without
+    columns are left out). None without a catalog. Column lineage (Pro) reads these."""
+    if catalog is None:
+        return None
+    return {uid: tuple(name for name, _type in cols) for uid, cols in catalog.by_node.items() if cols}
+
+
 def project_catalog(project_path: Path, project_id: int) -> CatalogColumns | None:
     """Blocking: the newest catalog.json for the project, or None."""
     path = newest_catalog(project_path, project_id)

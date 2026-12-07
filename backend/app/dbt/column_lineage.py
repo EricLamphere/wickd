@@ -18,6 +18,7 @@ see backend/pyproject.toml's comment near the pro extra, and the packaging
 Taskfile target that installs it from the private repo.
 """
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -68,8 +69,21 @@ def _pro():
     return pro_column_lineage
 
 
-def prepare_lineage_jobs(manifest_path: Path) -> list:
-    return _pro().prepare_lineage_jobs(manifest_path)
+def prepare_lineage_jobs(manifest_path: Path, catalog: Mapping[str, Sequence[str]] | None = None) -> list:
+    """`catalog`: unique_id → warehouse column names from catalog.json (catalog_columns.column_names()).
+    Older Pro builds, which can't use it, get the manifest alone."""
+    pro = _pro()
+    if getattr(pro, "SUPPORTS_CATALOG", False):
+        return pro.prepare_lineage_jobs(manifest_path, catalog)
+    return pro.prepare_lineage_jobs(manifest_path)
+
+
+def supports_catalog() -> bool:
+    """Whether the installed wickd_pro reads catalog.json's columns (undocumented sources, `select *`)."""
+    try:
+        return bool(getattr(_pro(), "SUPPORTS_CATALOG", False))
+    except ColumnLineageUnavailable:
+        return False
 
 
 def trace_job(job) -> tuple:

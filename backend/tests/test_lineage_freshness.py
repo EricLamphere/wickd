@@ -173,3 +173,25 @@ def test_current_fingerprint_reads_and_memoizes(tmp_path: Path):
     assert current_fingerprint(path) is first
     path.write_text("not json")
     assert current_fingerprint(path) is None
+
+
+def test_catalog_column_changes_make_a_snapshot_stale() -> None:
+    current = manifest_fingerprint(_manifest())
+    stored = manifest_fingerprint(_manifest()).to_json(TRACER, catalog="cols-1")
+    assert stale_reason(stored, current, TRACER, catalog="cols-1") is None
+    assert stale_reason(stored, current, TRACER, catalog="cols-2") == "catalog.json's columns changed since this was loaded."
+    assert stale_reason(stored, current, TRACER, catalog="") == "catalog.json's columns changed since this was loaded."
+
+
+def test_snapshot_without_a_catalog_stays_fresh_without_one() -> None:
+    assert stale_reason(_stored(_manifest()), manifest_fingerprint(_manifest()), TRACER) is None
+
+
+def test_catalog_key_depends_only_on_column_names() -> None:
+    from app.dbt.lineage_freshness import catalog_key
+
+    assert catalog_key(None) == ""
+    assert catalog_key({}) == ""
+    a = catalog_key({"model.p.a": ("id", "name"), "source.p.s.t": ("x",)})
+    assert a == catalog_key({"source.p.s.t": ("x",), "model.p.a": ("id", "name")})
+    assert a != catalog_key({"model.p.a": ("id",), "source.p.s.t": ("x",)})

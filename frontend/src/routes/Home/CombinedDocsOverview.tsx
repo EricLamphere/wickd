@@ -1,7 +1,8 @@
 import { BookOpen, Loader2 } from 'lucide-react';
 import { isDocsRunActive, type WorkspaceDocsProject, type WorkspaceDocsState } from '../../lib/workspaceApi';
 import { docStats, type ProjectDocs } from './docsJoin';
-import { platformMeta, timeAgo } from './ProjectCards';
+import { timeAgo } from './ProjectCards';
+import { PlatformIcon } from '../../components/PlatformIcon';
 
 export function NoProjectsSelected({ projects, onSelectAll }: {
   projects: WorkspaceDocsProject[];
@@ -57,7 +58,7 @@ function ProjectDocsCard({ project, docs, failed, onOpen, onGenerate }: {
   return (
     <div className="flex flex-col gap-3 p-4 border border-gray-800 rounded-xl bg-surface-panel">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-base leading-none">{platformMeta(project.platform).icon}</span>
+        <PlatformIcon platform={project.platform} className="w-4 h-4" />
         {docs ? (
           <button onClick={onOpen} className="font-semibold text-gray-100 truncate hover:text-brand-300 transition-colors">
             {project.name}

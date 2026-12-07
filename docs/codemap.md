@@ -206,6 +206,7 @@ frontend/src/
           PaneTabBar.tsx / usePaneResize.ts — a bottom pane's tab bar and drag-to-resize/open state (height remembered in localStorage); shared with the home page pane
           LogView.tsx      — log tail view (toolbar, auto-scroll, tones); LogPanel.tsx — a project's Project/API logs over it
         Header.tsx         — Navigation + ProjectSelectors (Profile/Target dropdowns)
+        PlatformIcon.tsx   — a database's official logo by adapter type (header, project home, home cards, combined docs, New Project); SVGs vendored in platformLogos.ts (CC0: gilbarbara/logos, Simple Icons), lucide Database for unknown adapters
         StatusBadge        — Shared UI
       lib/
         testCoverage.ts  — Test coverage utility module; buildCoverageMap(), getModelCoverageStats(), bucketFor(), badgeClassesFor(); types: ColumnCoverage, CoverageMap, ModelCoverageStats, NodeCoverageData, CoverageBucket; derives coverage data client-side from GraphDto

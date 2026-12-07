@@ -9,12 +9,7 @@ import { GlobalSetupModal } from './GlobalSetupModal';
 import { HomeProfileSelector } from './HomeProfileSelector';
 import { NavArrows } from './NavArrows';
 import { DeferChip } from '../routes/Project/components/slim/DeferChip';
-
-const PLATFORM_ICONS: Record<string, string> = {
-  postgres: '🐘', bigquery: '☁️', snowflake: '❄️', redshift: '🔴',
-  duckdb: '🦆', spark: '⚡', databricks: '🧱', athena: '🦉',
-  trino: '🔷', clickhouse: '🏡', unknown: '⬡',
-};
+import { PlatformIcon } from './PlatformIcon';
 
 function ProjectSelectors({ projectId }: { projectId: number }) {
   const qc = useQueryClient();
@@ -120,8 +115,6 @@ export default function Header() {
     enabled: numericProjectId !== null,
   });
 
-  const projectEmoji = project ? (PLATFORM_ICONS[project.platform.toLowerCase()] ?? PLATFORM_ICONS.unknown) : null;
-
   const { data: license } = useQuery({
     queryKey: ['license'],
     queryFn: () => api.license.get(),
@@ -148,7 +141,7 @@ export default function Header() {
       <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5 text-sm text-gray-300 font-medium">
         {project && (
           <>
-            <span>{projectEmoji}</span>
+            <PlatformIcon platform={project.platform} />
             <span>{project.name}</span>
           </>
         )}

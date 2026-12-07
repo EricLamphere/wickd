@@ -4,22 +4,23 @@ import { FitAddon } from 'xterm-addon-fit';
 import 'xterm/css/xterm.css';
 import { api } from '../../../lib/api';
 import { useInitSessionEvents } from '../../../lib/sse';
+import { PlatformIcon } from '../../../components/PlatformIcon';
 
 interface Props {
   onClose: (newProjectId?: number) => void;
 }
 
 const PLATFORMS = [
-  { value: 'postgres',    label: 'PostgreSQL',  icon: '🐘' },
-  { value: 'duckdb',      label: 'DuckDB',       icon: '🦆' },
-  { value: 'bigquery',    label: 'BigQuery',     icon: '☁️' },
-  { value: 'snowflake',   label: 'Snowflake',    icon: '❄️' },
-  { value: 'redshift',    label: 'Redshift',     icon: '⬡' },
-  { value: 'databricks',  label: 'Databricks',   icon: '🧱' },
-  { value: 'spark',       label: 'Spark',        icon: '⚡' },
-  { value: 'trino',       label: 'Trino',        icon: '🔷' },
-  { value: 'athena',      label: 'Athena',       icon: '🏺' },
-  { value: 'clickhouse',  label: 'ClickHouse',   icon: '🔴' },
+  { value: 'postgres',    label: 'PostgreSQL' },
+  { value: 'duckdb',      label: 'DuckDB' },
+  { value: 'bigquery',    label: 'BigQuery' },
+  { value: 'snowflake',   label: 'Snowflake' },
+  { value: 'redshift',    label: 'Redshift' },
+  { value: 'databricks',  label: 'Databricks' },
+  { value: 'spark',       label: 'Spark' },
+  { value: 'trino',       label: 'Trino' },
+  { value: 'athena',      label: 'Athena' },
+  { value: 'clickhouse',  label: 'ClickHouse' },
 ];
 
 const ADAPTER_PACKAGES: Record<string, string> = {
@@ -233,7 +234,7 @@ export default function NewProjectModal({ onClose }: Props) {
                       ? 'border-brand-500 bg-brand-950/60 text-white'
                       : 'border-gray-700 bg-gray-800 hover:border-gray-600 text-gray-300'}`}
                 >
-                  <span className="text-base">{p.icon}</span>
+                  <PlatformIcon platform={p.value} className="w-4 h-4" />
                   <span>{p.label}</span>
                 </button>
               ))}

@@ -5,21 +5,22 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { api, type Project, type ProjectSummary } from '../../lib/api';
 import { packagesApi, type ProjectCompatDto } from '../../lib/packagesApi';
+import { PlatformIcon } from '../../components/PlatformIcon';
 
 // ── Platform config ───────────────────────────────────────────────────────────
 
-const PLATFORM_META: Record<string, { icon: string; accent: string }> = {
-  postgres:   { icon: '🐘', accent: 'border-blue-700/60' },
-  bigquery:   { icon: '☁️', accent: 'border-sky-700/60' },
-  snowflake:  { icon: '❄️', accent: 'border-cyan-700/60' },
-  redshift:   { icon: '🔴', accent: 'border-red-700/60' },
-  duckdb:     { icon: '🦆', accent: 'border-yellow-700/60' },
-  spark:      { icon: '⚡', accent: 'border-orange-700/60' },
-  databricks: { icon: '🧱', accent: 'border-orange-800/60' },
-  athena:     { icon: '🦉', accent: 'border-purple-700/60' },
-  trino:      { icon: '🔷', accent: 'border-indigo-700/60' },
-  clickhouse: { icon: '🏡', accent: 'border-yellow-600/60' },
-  unknown:    { icon: '⬡',  accent: 'border-gray-700/60' },
+const PLATFORM_META: Record<string, { accent: string }> = {
+  postgres:   { accent: 'border-blue-700/60' },
+  bigquery:   { accent: 'border-sky-700/60' },
+  snowflake:  { accent: 'border-cyan-700/60' },
+  redshift:   { accent: 'border-purple-700/60' },
+  duckdb:     { accent: 'border-yellow-700/60' },
+  spark:      { accent: 'border-orange-700/60' },
+  databricks: { accent: 'border-orange-800/60' },
+  athena:     { accent: 'border-purple-700/60' },
+  trino:      { accent: 'border-pink-700/60' },
+  clickhouse: { accent: 'border-yellow-600/60' },
+  unknown:    { accent: 'border-gray-700/60' },
 };
 
 export function platformMeta(platform: string) {
@@ -166,7 +167,7 @@ export function ProjectCard({ project, focused, shortcutKey, cardRef, onClick, o
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-base leading-none">{meta.icon}</span>
+          <PlatformIcon platform={project.platform} className="w-4 h-4" />
           <span className="font-semibold text-gray-100 truncate">{project.name}</span>
           {project.pinned && (
             <Pin className="w-3 h-3 text-brand-400 shrink-0 fill-brand-400" />
@@ -231,11 +232,10 @@ export function StatsBar({ projects, lastRunAt }: { projects: Project[]; lastRun
       {platforms.length > 0 && (
         <span className="flex items-center gap-2">
           {platforms.map((p) => {
-            const m = platformMeta(p);
             const count = projects.filter((pr) => pr.platform === p).length;
             return (
               <span key={p} className="flex items-center gap-1">
-                <span>{m.icon}</span>
+                <PlatformIcon platform={p} className="w-3.5 h-3.5" />
                 <span className="capitalize">{p}</span>
                 {count > 1 && <span className="text-gray-600">×{count}</span>}
               </span>

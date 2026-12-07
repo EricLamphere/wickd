@@ -21,12 +21,7 @@ import { ProjectSearchBar } from './components/ProjectSearchBar';
 import { CommandBadge } from './components/CommandBadge';
 import { resourceColor, resourceIcon } from './lib/resourceTypeStyle';
 import { alertDialog } from '../../lib/dialogs';
-
-const PLATFORM_ICONS: Record<string, string> = {
-  postgres: '🐘', bigquery: '☁️', snowflake: '❄️', redshift: '🔴',
-  duckdb: '🦆', spark: '⚡', databricks: '🧱', athena: '🦉',
-  trino: '🔷', clickhouse: '🏡', unknown: '⬡',
-};
+import { PlatformIcon } from '../../components/PlatformIcon';
 
 // Editors that use URL protocols (frontend-only open)
 const PROTOCOL_EDITORS: { id: string; label: string; protocol: string }[] = [
@@ -244,7 +239,6 @@ export default function ProjectHome() {
   if (isLoading) return <div className="p-8 text-gray-500 text-sm">Loading…</div>;
   if (error || !project) return <div className="p-8 text-red-400 text-sm">Project not found.</div>;
 
-  const platformIcon = PLATFORM_ICONS[project.platform?.toLowerCase()] ?? PLATFORM_ICONS.unknown;
 
   const editorLabel =
     preferredEditor.kind === 'other' && otherAppName
@@ -290,7 +284,7 @@ export default function ProjectHome() {
             {/* Left: project info */}
             <div className="flex-1 px-6 py-5 flex flex-col justify-center gap-1 min-w-0">
               <div className="flex items-center gap-3">
-                <span className="text-2xl">{platformIcon}</span>
+                <PlatformIcon platform={project.platform} className="w-6 h-6" />
                 <h1 className="text-xl font-bold text-gray-100">{project.name}</h1>
               </div>
               <p className="text-xs text-gray-500 font-mono mt-1 truncate">{project.path}</p>

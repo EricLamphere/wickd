@@ -3,9 +3,9 @@
 // after leaving and after an app restart.
 import type { TreeNode } from './types';
 import { OPEN_KEY } from './sessionKeys';
+import { uniqueSqlName } from './importModel';
 
 const UNTITLED_BASE = 'untitled';
-const SQL_EXT = '.sql';
 
 /** The first file in tree order: top-level files first, then into loaded folders. */
 export function firstFile(nodes: TreeNode[], skip: ReadonlySet<string> = new Set()): string | null {
@@ -21,13 +21,7 @@ export function firstFile(nodes: TreeNode[], skip: ReadonlySet<string> = new Set
 
 /** "untitled.sql", then "untitled 2.sql", "untitled 3.sql", … the first name not taken. */
 export function nextUntitledName(existing: readonly string[]): string {
-  const taken = new Set(existing.map((n) => n.toLowerCase()));
-  const first = `${UNTITLED_BASE}${SQL_EXT}`;
-  if (!taken.has(first)) return first;
-  for (let n = 2; ; n++) {
-    const name = `${UNTITLED_BASE} ${n}${SQL_EXT}`;
-    if (!taken.has(name)) return name;
-  }
+  return uniqueSqlName(UNTITLED_BASE, existing);
 }
 
 export function readOpenFile(projectId: number): string | null {

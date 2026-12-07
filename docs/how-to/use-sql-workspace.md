@@ -20,7 +20,7 @@ The page has three resizable panels:
 
 ## Writing SQL
 
-Open or create a `.sql` file in the file tree. **+** (or **New file** on a folder's right-click menu) creates `untitled.sql` — then `untitled 2.sql`, `untitled 3.sql`, … — and puts the cursor in the editor, so you can start typing right away; rename it later: click it in the tree and press **Enter** (macOS) or **F2**, the same as on the Files page, or use the right-click menu. **Enter** saves the new name and **Escape** cancels. On Windows/Linux, **Enter** opens the clicked file or folder.
+Open or create a `.sql` file in the file tree. **+** (or **New file** on a folder's right-click menu) creates `untitled.sql` — then `untitled 2.sql`, `untitled 3.sql`, … — and puts the cursor in the editor, so you can start typing right away; rename it later: double-click it in the tree, or click it and press **Enter** (macOS) or **F2** (the same as on the Files page), or use the right-click menu. The name is selected without its extension (`test` of `test.sql`), so typing replaces just the name. **Enter** saves the new name and **Escape** cancels. On Windows/Linux, **Enter** opens the clicked file or folder.
 
 The page always opens on a file: the one you had open last time (remembered per project, also after restarting wickd), or, when there isn't one or it's gone, the first file in the tree.
 
@@ -85,13 +85,20 @@ Click **Compiled SQL** in the tab bar to see the SQL after dbt's Jinja engine ha
 
 Click the **+** icon in the file tree header, or right-click a folder and choose **New File**. Files are always saved with a `.sql` extension — you don't need to type it.
 
+### Start from a model
+
+With no file open (an empty workspace), the editor area offers **New file**, **Import SQL from model**, **Query a model** and **New folder**. The two model actions open a searchable list of the project's models and snapshots (type to filter, ↑/↓ and **Enter** to pick):
+
+- **Import SQL from model** copies the model's SQL into a new file named after the model with a `ws_` prefix (`ws_customers.sql`, then `ws_customers 2.sql`, …). The same picker is on the file tree header's import icon.
+- **Query a model** creates `untitled.sql` (or `untitled 2.sql`, …) holding `select * from {{ ref('<model>') }} limit 100`.
+
 ### Create a folder
 
 Click the folder icon in the file tree header, or right-click a folder and choose **New Folder**.
 
 ### Rename or delete
 
-Right-click any file or folder to rename or delete it. Deleting the currently open file closes the editor.
+Hover a file or folder to see its full path. Double-click it to rename it, or right-click it to rename or delete it. Deleting the currently open file closes the editor.
 
 ---
 

@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Editor, { type Monaco } from '@monaco-editor/react';
 import type * as MonacoEditor from 'monaco-editor';
 import { format as sqlFormat } from 'sql-formatter';
-import { Play, Save, Trash2, WrapText, Plus, FolderPlus, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
-import { api, type FileNode, type GraphDto } from '../../../lib/api';
+import { Play, Save, Trash2, WrapText, Plus, FolderPlus, FileDown, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
+import { api, type FileNode, type GraphDto, type ModelNode } from '../../../lib/api';
 import { useProjectEvents } from '../../../lib/sse';
 import { DataTable } from '../../../components/DataTable';
 import { useTheme } from '../../../lib/useTheme';
@@ -22,6 +22,9 @@ import { firstFile, nextUntitledName, readOpenFile, rememberOpenFile } from './o
 import { sqlCompletionContext } from '../lib/sqlCompletionContext';
 import { statementAtOffset } from '../lib/sqlStatements';
 import { attachStatementIndicator, type RunSpan, type StatementIndicator } from './statementIndicator';
+import { EmptyWorkspace } from './EmptyWorkspace';
+import { ModelPicker } from './ModelPicker';
+import { createFromModel, type FromModelMode } from './createFromModel';
 
 /** How long "Saved ✓" shows after a save. */
 const SAVED_FLASH_MS = 2000;
@@ -105,7 +108,16 @@ export default function WorkspacePage() {
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [loadingPath, setLoadingPath] = useState<string | null>(null);
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set());
-  const [renameState, setRenameState] = useState<RenameState | null>(null);
+  const [renameState, setRenameStateValue] = useState<RenameState | null>(null);
+  // Read synchronously by the submit: the input's onBlur can fire after a rename finished
+  // (when the focused input is removed) with a stale closure, renaming the old path again
+  const renameStateRef = useRef<RenameState | null>(null);
+  const setRenameState = useCallback((state: RenameState | null) => {
+    renameStateRef.current = state;
+    setRenameStateValue(state);
+  }, []);
+  /** The tree header's Import SQL from model picker. */
+  const [importOpen, setImportOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [filter, setFilter] = useState('');
 
@@ -384,11 +396,26 @@ export default function WorkspacePage() {
     }
   };
 
+  const handleFromModel = async (model: ModelNode, mode: FromModelMode, dirPath = wsRelPath) => {
+    try {
+      const created = await createFromModel(id, dirPath, model, mode);
+      await refreshDir(dirPath);
+      focusOnMountRef.current = true;
+      await openFile(created.path);
+    } catch (e) {
+      alertError(e);
+    }
+  };
+
   const handleNewFolder = async (dirPath: string) => {
     const name = await promptDialog('Folder name:');
     if (!name) return;
-    await api.files.newFile(id, name, dirPath, true);
-    await refreshDir(dirPath);
+    try {
+      await api.files.newFile(id, name, dirPath, true);
+      await refreshDir(dirPath);
+    } catch (e) {
+      alertError(e);
+    }
   };
 
   const handleDelete = async (node: TreeNode) => {
@@ -410,10 +437,13 @@ export default function WorkspacePage() {
   };
 
   const handleRenameSubmit = async (newName: string, byKey = false) => {
-    // Enter submits, then the input's blur would submit again
-    if (!renameState || renamingRef.current) return;
+    // Enter submits, then the input's blur would submit again (also after the rename, when
+    // the focused input is removed): only the first submit of a rename counts
+    const current = renameStateRef.current;
+    if (!current || renamingRef.current) return;
     renamingRef.current = true;
-    const { path, currentName } = renameState;
+    renameStateRef.current = null;
+    const { path, currentName } = current;
     const trimmed = newName.trim();
     try {
       if (trimmed && trimmed !== currentName) {
@@ -428,7 +458,8 @@ export default function WorkspacePage() {
       alertError(e);
     } finally {
       renamingRef.current = false;
-      setRenameState(null);
+      // a rename started on another item meanwhile keeps its box open
+      if (!renameStateRef.current) setRenameState(null);
       // finished from the keyboard: the tree keeps focus, so Enter renames again
       if (byKey) requestAnimationFrame(() => treeListRef.current?.focus());
     }
@@ -922,7 +953,7 @@ export default function WorkspacePage() {
   const fileName = openPath?.split('/').pop() ?? null;
 
   return (
-    <div className="flex h-full overflow-hidden" onClick={() => setContextMenu(null)}>
+    <div className="flex h-full overflow-hidden" onClick={() => { setContextMenu(null); setImportOpen(false); }}>
       {/* Nav panel */}
       <NavRail projectId={id} current="workspace" />
 
@@ -947,7 +978,25 @@ export default function WorkspacePage() {
             >
               <FolderPlus className="w-3.5 h-3.5" />
             </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); setImportOpen((o) => !o); }}
+              title="Import SQL from model"
+              className="p-1 rounded text-gray-500 hover:text-gray-200 hover:bg-surface-elevated transition-colors"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+            </button>
           </div>
+          {importOpen && (
+            <div className="fixed z-50" onClick={(e) => e.stopPropagation()} style={{ left: (treePanelRef.current?.getBoundingClientRect().left ?? 0) + 8, top: (treePanelRef.current?.getBoundingClientRect().top ?? 0) + 40 }}>
+              <ModelPicker
+                nodes={graphData?.nodes ?? []}
+                projectName={graphData?.project_name}
+                placeholder="Import SQL from which model?"
+                onPick={(m) => { setImportOpen(false); handleFromModel(m, 'copy'); }}
+                onCancel={() => setImportOpen(false)}
+              />
+            </div>
+          )}
           {/* Filter */}
           <div className="px-2 py-1.5 border-b border-gray-800 shrink-0">
             <input
@@ -965,7 +1014,7 @@ export default function WorkspacePage() {
             className="flex-1 overflow-y-auto py-1 focus:outline-none"
           >
             {tree.length === 0 ? (
-              <p className="text-xs text-gray-600 italic px-3 py-2">No files yet. Click + to create one.</p>
+              <p className="text-xs text-gray-600 italic px-3 py-2">No files yet.</p>
             ) : (
               visibleTree.map((node, i) => (
                 <TreeItem
@@ -982,6 +1031,7 @@ export default function WorkspacePage() {
                   onContextMenu={handleContextMenu}
                   renameState={renameState}
                   onRenameSubmit={handleRenameSubmit}
+                  onRenameStart={(node) => setRenameState({ path: node.path, currentName: node.name })}
                 />
               ))
             )}
@@ -1125,9 +1175,14 @@ export default function WorkspacePage() {
           }}
         >
           {!openPath ? (
-            <div className="flex items-center justify-center h-full text-gray-600 text-sm">
-              Select or create a file to start writing SQL
-            </div>
+            <EmptyWorkspace
+              noFiles={treeLoaded && tree.length === 0}
+              nodes={graphData?.nodes ?? []}
+              projectName={graphData?.project_name}
+              onNewFile={() => handleNewFile(wsRelPath)}
+              onNewFolder={() => handleNewFolder(wsRelPath)}
+              onFromModel={(m, mode) => handleFromModel(m, mode)}
+            />
           ) : activeTab === 'code' && loadedPath !== openPath ? (
             <div className="flex items-center justify-center h-full text-gray-600 text-sm">Loading {fileName}…</div>
           ) : activeTab === 'code' ? (

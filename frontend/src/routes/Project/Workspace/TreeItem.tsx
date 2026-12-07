@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileIcon } from '../FileExplorer/FileIcon';
 import type { RenameState, TreeNode } from './types';
+import { renameSelectionEnd } from './importModel';
 
 interface TreeItemProps {
   node: TreeNode;
@@ -17,11 +18,13 @@ interface TreeItemProps {
   renameState: RenameState | null;
   /** byKey: finished with Enter / Escape (the tree takes focus back), not by clicking away. */
   onRenameSubmit: (newName: string, byKey?: boolean) => void;
+  /** Double-click: rename this item. */
+  onRenameStart: (node: TreeNode) => void;
 }
 
 export function TreeItem({
   node, depth, pathParts, onToggle, onOpen, activePath, selectedPath, onSelect, loadingPath,
-  onContextMenu, renameState, onRenameSubmit,
+  onContextMenu, renameState, onRenameSubmit, onRenameStart,
 }: TreeItemProps) {
   const indent = depth * 12 + 8;
   const isActive = node.path === activePath;
@@ -34,9 +37,14 @@ export function TreeItem({
   useEffect(() => {
     if (isRenaming) {
       setRenameValue(node.name);
-      setTimeout(() => renameInputRef.current?.select(), 0);
+      // select the name without its extension ("test" of test.sql), like Finder and VS Code
+      setTimeout(() => {
+        const input = renameInputRef.current;
+        input?.focus();
+        input?.setSelectionRange(0, renameSelectionEnd(node.name, node.is_dir));
+      }, 0);
     }
-  }, [isRenaming, node.name]);
+  }, [isRenaming, node.name, node.is_dir]);
 
   const handleClick = () => {
     if (isRenaming) return;
@@ -76,6 +84,8 @@ export function TreeItem({
       ) : (
         <button
           onClick={handleClick}
+          title={node.path}
+          onDoubleClick={(e) => { e.preventDefault(); onRenameStart(node); }}
           onContextMenu={(e) => onContextMenu(e, node, pathParts)}
           className={`w-full flex items-center gap-1.5 py-[3px] pr-2 text-left text-xs transition-colors rounded-sm
             ${isActive ? 'bg-brand-900/50 text-brand-300'
@@ -117,6 +127,7 @@ export function TreeItem({
             onContextMenu={onContextMenu}
             renameState={renameState}
             onRenameSubmit={onRenameSubmit}
+            onRenameStart={onRenameStart}
           />
         ))
       )}

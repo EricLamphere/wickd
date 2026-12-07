@@ -173,6 +173,7 @@ Click the gear icon on the Home page to open **Global Settings**, then the **Sub
 
 **If you have an active subscription:**
 - Your license key is shown masked (`••••••••…`) by default. Click the eye icon to reveal it, and again to hide it. **Don't share this key** — anyone who has it can activate their own device on it, using up your device slots (and there's no other protection against this).
+- To switch to a different key (e.g. a new subscription), click **Change license key** under it, paste the new key and click **Save key** (Enter also saves, Escape cancels). wickd saves it in place of the old key and checks it with Polar right away; if it's rejected, the reason shows under the box. Switching doesn't free this device's seat on the old key: do that in the customer portal.
 - **Lost your license key?** Every license key box (Settings → Subscription, the Pricing page, and the upgrade prompt) links to the Polar customer portal. Sign in there with the email you purchased with to see your key, free up a device, or manage billing.
 - Click **Manage subscription** to open the Polar customer portal (sign in with your purchase email). There you can see which devices use your key, free up a seat, update billing, or cancel. If you see more devices than you own, your key may have been shared or leaked: deactivate the extra one. Cancelling takes effect at the end of your current billing period, so Pro features keep working until then.
 

@@ -1,20 +1,12 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { openUrl } from '@tauri-apps/plugin-opener';
+import { useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, CheckCircle2, AlertTriangle, ExternalLink } from 'lucide-react';
-import { api, ApiError, type LicenseStatusDto } from '../lib/api';
+import { api, type LicenseStatusDto } from '../lib/api';
 import { openExternal } from '../lib/openExternal';
-import { LicenseKeyHelp } from './PolarPortalLink';
-
-const REASON_COPY: Record<string, string> = {
-  not_entitled: 'Your subscription is no longer active. Renew or enter a new license key below.',
-  unreachable: "Couldn't verify your license and the offline grace period has expired. Check your connection and try again.",
-  activation_limit_reached: 'This license key has reached its device activation limit. Free up a seat in your Polar customer portal, then retry.',
-  grace_period: 'Your license is valid but could not be freshly verified — Pro features remain enabled for now.',
-};
+import { LicenseKeyForm } from './LicenseKeyForm';
+import { REASON_COPY } from './licenseReasons';
 
 export function SubscriptionSection() {
-  const qc = useQueryClient();
   const { data: license } = useQuery({
     queryKey: ['license'],
     queryFn: () => api.license.get(),
@@ -29,7 +21,7 @@ export function SubscriptionSection() {
 
       {license && (license.has_key
         ? <SubscribedView license={license} />
-        : <UnsubscribedView qc={qc} />)}
+        : <UnsubscribedView license={license} />)}
     </div>
   );
 }
@@ -38,6 +30,7 @@ export function SubscriptionSection() {
 
 function SubscribedView({ license }: { license: LicenseStatusDto }) {
   const [revealed, setRevealed] = useState(false);
+  const [changing, setChanging] = useState(false);
 
   const reasonCopy = !license.entitled ? REASON_COPY[license.reason] : null;
   const key = license.license_key ?? '';
@@ -83,6 +76,22 @@ function SubscribedView({ license }: { license: LicenseStatusDto }) {
           {license.limit_activations !== null &&
             ` It works on up to ${license.limit_activations} device${license.limit_activations === 1 ? '' : 's'}.`}
         </p>
+        {changing ? (
+          <LicenseKeyForm
+            portalUrl={license.portal_url}
+            submitLabel="Save key"
+            onCancel={() => setChanging(false)}
+            onActivated={() => setChanging(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setChanging(true)}
+            className="self-start text-[11px] text-brand-400 hover:text-brand-300 underline underline-offset-2"
+          >
+            Change license key
+          </button>
+        )}
       </div>
 
       {license.portal_url && <ManageInPortal url={license.portal_url} />}
@@ -115,27 +124,8 @@ function ManageInPortal({ url }: { url: string }) {
 
 // ---- Not subscribed ----
 
-function UnsubscribedView({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
-  const [licenseKey, setLicenseKey] = useState('');
+function UnsubscribedView({ license }: { license: LicenseStatusDto }) {
   const [showKeyInput, setShowKeyInput] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const { data: license } = useQuery({
-    queryKey: ['license'],
-    queryFn: () => api.license.get(),
-  });
-
-  const setKeyMutation = useMutation({
-    mutationFn: (key: string) => api.license.set(key),
-    onSuccess: (result) => {
-      qc.setQueryData(['license'], result);
-      qc.invalidateQueries({ queryKey: ['license'] });
-      if (!result.entitled) setError(REASON_COPY[result.reason] ?? 'License key was not accepted.');
-    },
-    onError: (err) => {
-      setError(err instanceof ApiError ? err.message : 'Failed to activate license key.');
-    },
-  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -145,9 +135,9 @@ function UnsubscribedView({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
       </div>
 
       <div className="flex items-center gap-2">
-        {license?.checkout_url && (
+        {license.checkout_url && (
           <button
-            onClick={() => openUrl(license.checkout_url!)}
+            onClick={() => openExternal(license.checkout_url!)}
             className="px-3 py-1.5 text-xs rounded bg-brand-600 hover:bg-brand-500 text-white font-medium transition-colors"
           >
             Subscribe to Pro
@@ -161,29 +151,7 @@ function UnsubscribedView({ qc }: { qc: ReturnType<typeof useQueryClient> }) {
         </button>
       </div>
 
-      {showKeyInput && (
-        <div className="flex flex-col gap-2">
-          <input
-            type="text"
-            value={licenseKey}
-            onChange={(e) => setLicenseKey(e.target.value)}
-            placeholder="WICKD_-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
-            className="bg-surface-elevated border border-gray-700 rounded px-3 py-1.5 text-xs font-mono text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
-          />
-          {error && <p className="text-xs text-red-400">{error}</p>}
-          <LicenseKeyHelp portalUrl={license?.portal_url} />
-          <button
-            onClick={() => {
-              setError(null);
-              setKeyMutation.mutate(licenseKey.trim());
-            }}
-            disabled={!licenseKey.trim() || setKeyMutation.isPending}
-            className="self-end px-3 py-1.5 text-xs rounded bg-brand-600 hover:bg-brand-500 text-white disabled:opacity-40 transition-colors"
-          >
-            {setKeyMutation.isPending ? 'Activating…' : 'Activate'}
-          </button>
-        </div>
-      )}
+      {showKeyInput && <LicenseKeyForm portalUrl={license.portal_url} submitLabel="Activate" />}
     </div>
   );
 }

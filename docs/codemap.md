@@ -187,6 +187,7 @@ frontend/src/
         DagQueryBars.tsx — plan 35: the DAG filter bar's dbt selector bar (status: error ⚠ / notices ⓘ / ↵ dbt ls / elapsed) and search bar (match count), sized by barSizes()
         ProjectSearchBar.tsx — plan 35: project home page search (GET /projects/{id}/search via useNodeSearch(q, id)); ↑↓ / Enter (⌘ → Files) / Esc, `/` focuses it
         useDropdownMenu.tsx — popover open state (outside click, closeSignal) + shared menu button/panel classes and CountBadge
+        CatalogNotice.tsx — DAG pill (bottom-center Panel) saying where undocumented columns come from: catalog.json's age from GraphDto.catalog_generated_at, amber when missing or over a week old, with a Generate docs button (tracks docs_generating/docs_generated); wording from lib/catalogNotice.ts (pure, tested)
         CoverageLegend.tsx — Legend panel for test coverage overlay showing 4 buckets (untested/1 test/2 tests/3+ tests); rendered as ReactFlow Panel in top-right when coverage toggle is on
         SidePane/
           index.tsx      — Right collapsible/draggable panel (horizontal drag); tabs: Properties + Profile; props: projectId, model, graph, page, navigation callbacks, onNavigateToFile

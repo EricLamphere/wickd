@@ -35,6 +35,7 @@ import { isLineageScanning, lineageAction, lineageScanError } from './lib/column
 import { buildCoverageMap, getModelCoverageStats } from './lib/testCoverage';
 import { unitTestBadges } from './lib/unitTests';
 import CoverageLegend from './components/CoverageLegend';
+import CatalogNotice from './components/CatalogNotice';
 import DurationLegend from './components/DurationLegend';
 import { useDurationOverlay } from './lib/useDurationOverlay';
 import { useReportSelectedColumns, useReportSelectedNode, useReportSelectedNodes } from './lib/selectedNodeContext';
@@ -773,6 +774,11 @@ export default function ModelsPage() {
                     {coverageOverlay && <CoverageLegend />}
                     {durationOverlay.durations && <DurationLegend empty={durationOverlay.durations.size === 0} />}
                   </div>
+                </Panel>
+              )}
+              {(graph?.nodes.length ?? 0) > 0 && (
+                <Panel position="bottom-center">
+                  <CatalogNotice projectId={id} generatedAt={graph?.catalog_generated_at} pro={license?.entitled === true} />
                 </Panel>
               )}
               <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="#1f2937" />

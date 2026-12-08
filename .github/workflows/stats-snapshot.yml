@@ -1,0 +1,64 @@
+name: Stats snapshot
+
+# Once a day, records wickd's total GitHub downloads and stars in stats.json on
+# the `stats` branch (created on the first run). The lamphere-labs product page
+# reads https://raw.githubusercontent.com/EricLamphere/wickd/stats/stats.json
+# for its download and star charts. Script: .github/scripts/stats_snapshot.py.
+# Pushes to `stats` don't trigger the Tests workflow (it runs on main and PRs).
+
+on:
+  schedule:
+    - cron: "17 6 * * *" # daily, 06:17 UTC (off the hour: top-of-hour schedules get delayed)
+  workflow_dispatch:
+
+permissions:
+  contents: write # push stats.json to the stats branch
+
+concurrency:
+  group: stats-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the snapshot script
+        uses: actions/checkout@v4
+        with:
+          path: main
+          sparse-checkout: .github/scripts
+
+      - name: Check out the stats branch (or start it)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q stats
+          cd stats
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads origin stats >/dev/null; then
+            git fetch -q --depth 1 origin stats
+            git checkout -q -b stats FETCH_HEAD
+          else
+            echo "No stats branch yet: starting it (first run backfills history)."
+            git checkout -q --orphan stats
+          fi
+
+      - name: Take the snapshot
+        working-directory: stats
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 ../main/.github/scripts/stats_snapshot.py stats.json
+
+      - name: Commit and push
+        working-directory: stats
+        run: |
+          git add stats.json
+          if git diff --cached --quiet; then
+            echo "No change."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "chore: stats snapshot $(date -u +%F)"
+          git push -q origin stats

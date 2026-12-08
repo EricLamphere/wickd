@@ -49,7 +49,9 @@ jobs:
           cache-dependency-path: backend/pyproject.toml
       # Same pinned ruff as `task lint` (backend/pyproject.toml dev extra).
       - run: pip install "$(grep -o 'ruff==[0-9.]*' pyproject.toml)"
-      - run: ruff check app tests
+      - run: ruff check app tests ../.github/scripts
+      # The daily stats snapshot script (stdlib only; stats-snapshot.yml).
+      - run: pip install pytest && pytest ../.github/scripts -q
 
   frontend:
     name: Frontend

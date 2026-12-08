@@ -29,8 +29,10 @@ Layer** tab shows the progress. Queries run on your warehouse through your own d
 - **Docs**: Semantic models, Metrics and Saved queries sections in the project tree, each
   with its definition and what it depends on.
 - **Impact**: changing a model now reaches the semantic models, metrics and saved
-  queries built on it, and the summary flags how many metrics are affected. **Build
-  impacted** leaves semantic nodes out, since dbt has nothing to build for them.
+  queries built on it, and the summary flags how many metrics are affected. A metric row
+  shown on any wickd dashboards gets a dashboards chip next to its name: click it to open
+  the dashboard (or pick one, when several show the metric). **Build impacted** leaves
+  semantic nodes out, since dbt has nothing to build for them.
 - **Search** (home page and ⌘K) finds metrics, semantic models and saved queries by name.
 
 MetricFlow only sees what dbt last parsed. When you save a YAML file in a project with a

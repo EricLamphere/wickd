@@ -11,6 +11,8 @@ import { ImpactColumnBar } from './ImpactColumnBar';
 import { ImpactNotices } from './ImpactNotices';
 import { ImpactTable } from './ImpactTable';
 import { useMonitorStatuses } from '../../Metrics/monitors/useMonitors';
+import { useDashboardList } from '../../Metrics/dashboards/useDashboards';
+import { dashboardsByMetric, dashboardUrl } from '../../lib/impactDashboards';
 import { ImpactToolbar } from './ImpactToolbar';
 import { useColumnLevelImpact } from './useColumnLevelImpact';
 import { useNavigate } from 'react-router-dom';
@@ -73,6 +75,8 @@ export function ImpactPanel(props: ImpactPanelProps) {
   const { handleClick: openInFilesClick } = useOpenInFiles(projectId);
   const navigate = useNavigate();
   const monitorStatuses = useMonitorStatuses(projectId);
+  const dashboardList = useDashboardList(projectId);
+  const metricDashboards = useMemo(() => dashboardsByMetric(dashboardList.data?.dashboards ?? []), [dashboardList.data]);
 
   const isChangeMode = mode !== 'selection';
   const changes = useImpactChanges(projectId, mode === 'branch' ? 'branch' : 'working', mode === 'branch' ? base : null, isChangeMode);
@@ -175,6 +179,8 @@ export function ImpactPanel(props: ImpactPanelProps) {
           reasons={reasons}
           affectedColumns={columnResult ? columns.labels : undefined}
           monitorStatuses={monitorStatuses}
+          dashboardsByMetric={metricDashboards}
+          onOpenDashboard={(slug) => navigate(dashboardUrl(projectId, slug))}
           breaking={breaking}
           dataDiff={dataColumn ? dataDiff.badges : undefined}
           onDataDiff={dataColumn ? dataDiff.onDataDiff : undefined}

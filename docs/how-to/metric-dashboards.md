@@ -85,6 +85,10 @@ When a metric a widget uses is renamed or deleted, only that widget shows "metri
 
 With wickd Pro, widgets show the status of [metric monitors](metric-monitors.md) on their metrics (Anomaly, Warning, Learning). A time series of one metric, unfiltered and not split, at the same grain as an unsliced monitor also draws the monitor's expected band and its flagged periods. Without Pro, widgets look the same without the overlays.
 
+## In Impact
+
+The bottom pane's **Impact** tab marks each affected metric row with the dashboards that show it, with no exposure needed: one dashboard's name, or "N dashboards". Click to open it, or pick one from the list.
+
 ## Register as exposure
 
 **Register as exposure** asks for an owner, then opens the review window with the change: a dbt exposure for the dashboard, plus `exposure: <name>` in the dashboard's file. Nothing is written until you accept (all at once, or file by file); reject and nothing changes. The exposure looks like this:

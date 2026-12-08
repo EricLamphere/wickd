@@ -11,6 +11,8 @@ import { isDiffable, type DiffBadge } from '../../lib/dataDiff';
 import { FlagBadge } from '../impact/impactUi';
 import { DiffBadgePill } from '../dataDiff/diffUi';
 import { monitorChip, type MetricMonitorState } from '../../Metrics/monitors/monitorView';
+import type { DashboardRef } from '../../lib/impactDashboards';
+import { DashboardsChip } from './ImpactDashboards';
 
 interface ImpactTableProps {
   /** Depth 0 (the selected nodes) first, then each downstream depth. */
@@ -27,6 +29,9 @@ interface ImpactTableProps {
   monitorStatuses?: ReadonlyMap<string, MetricMonitorState>;
   /** Uncommitted / Branch modes: a metric row's "Compare numbers" (metric compare, Pro) */
   onCompareMetric?: (metric: string) => void;
+  /** wickd dashboards showing each metric, by metric name: a chip on metric rows */
+  dashboardsByMetric?: ReadonlyMap<string, readonly DashboardRef[]>;
+  onOpenDashboard?: (slug: string) => void;
   /** Contract check results per changed model (Pro), shown as a `breaking` flag. */
   breaking?: ReadonlyMap<string, BreakingBadge>;
   /** Data diff (Pro): the latest diff's badge per model; set → a Data column is shown. */
@@ -144,7 +149,7 @@ function CoverageCell({ item, coverage }: { item: ImpactNode; coverage: Coverage
   );
 }
 
-function ImpactRow({ item, coverage, onNodeClick, reason, grid, affected, monitor, onCompare, breaking, data }: {
+function ImpactRow({ item, coverage, onNodeClick, reason, grid, affected, monitor, onCompare, dashboards, onOpenDashboard, breaking, data }: {
   item: ImpactNode;
   coverage: CoverageMap;
   onNodeClick: ImpactTableProps['onNodeClick'];
@@ -156,6 +161,9 @@ function ImpactRow({ item, coverage, onNodeClick, reason, grid, affected, monito
   monitor?: MetricMonitorState;
   /** metric rows in Uncommitted / Branch modes: open metric compare */
   onCompare?: () => void;
+  /** metric rows: the dashboards showing it */
+  dashboards?: readonly DashboardRef[];
+  onOpenDashboard?: (slug: string) => void;
   breaking?: BreakingBadge;
   /** Data column (Pro, change modes) */
   data?: { badge?: DiffBadge; onDataDiff?: ImpactTableProps['onDataDiff'] };
@@ -180,6 +188,9 @@ function ImpactRow({ item, coverage, onNodeClick, reason, grid, affected, monito
             className="flex items-center gap-1 shrink-0 px-1.5 py-0.5 text-[10px] rounded border border-gray-700 text-gray-400 hover:border-brand-600 hover:text-brand-300">
             <GitCompare className="w-3 h-3" />Compare numbers
           </button>
+        )}
+        {dashboards && dashboards.length > 0 && onOpenDashboard && (
+          <DashboardsChip dashboards={dashboards} onOpen={onOpenDashboard} />
         )}
       </span>
       {data && (
@@ -227,7 +238,7 @@ function GroupHeader({ depth, count, seedLabel }: { depth: number; count: number
   );
 }
 
-export function ImpactTable({ groups, coverage, onNodeClick, seedLabel, reasons, affectedColumns, monitorStatuses, onCompareMetric, breaking, dataDiff, onDataDiff }: ImpactTableProps) {
+export function ImpactTable({ groups, coverage, onNodeClick, seedLabel, reasons, affectedColumns, monitorStatuses, onCompareMetric, dashboardsByMetric, onOpenDashboard, breaking, dataDiff, onDataDiff }: ImpactTableProps) {
   const wide = !!affectedColumns || !!dataDiff;
   const grid = `${GRID_BASE} ${wide ? GRID_COLS_WITH_AFFECTED : GRID_COLS}`;
   const columns = affectedColumns ? COLUMNS_WITH_AFFECTED : dataDiff ? COLUMNS_WITH_DATA : COLUMNS;
@@ -254,6 +265,8 @@ export function ImpactTable({ groups, coverage, onNodeClick, seedLabel, reasons,
               affected={affectedColumns ? affectedColumns.get(item.node.unique_id) ?? null : undefined}
               monitor={item.node.resource_type === 'metric' ? monitorStatuses?.get(item.node.name) : undefined}
               onCompare={item.node.resource_type === 'metric' && onCompareMetric ? () => onCompareMetric(item.node.name) : undefined}
+              dashboards={item.node.resource_type === 'metric' ? dashboardsByMetric?.get(item.node.name) : undefined}
+              onOpenDashboard={onOpenDashboard}
               breaking={depth === 0 ? breaking?.get(item.node.unique_id) : undefined}
               data={dataDiff ? { badge: dataDiff.get(item.node.unique_id), onDataDiff } : undefined}
             />

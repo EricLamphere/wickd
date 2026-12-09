@@ -1025,6 +1025,28 @@ export interface AppInfoDto {
   desktop: boolean;
 }
 
+export interface NoticeComponentDto {
+  /** native / python / npm / cargo */
+  ecosystem: string;
+  name: string;
+  version: string;
+  license: string;
+  url: string;
+  note: string;
+  /** Ids into ThirdPartyNoticesDto.texts. */
+  texts: string[];
+}
+
+/** GET /app/third-party — written at packaging time; `available` is false running from source. */
+export interface ThirdPartyNoticesDto {
+  available: boolean;
+  generated_at: string | null;
+  /** wickd's own LICENSE text. */
+  project_license: string | null;
+  components: NoticeComponentDto[];
+  texts: Record<string, string>;
+}
+
 export interface AppActivityDto {
   /** null for app-wide work (global setup). */
   project: string | null;
@@ -1356,6 +1378,7 @@ export const api = {
   app: {
     info: () => get<AppInfoDto>('/app/info'),
     busy: () => get<AppBusyDto>('/app/busy'),
+    thirdParty: () => get<ThirdPartyNoticesDto>('/app/third-party'),
     /** Stops the scheduler and file watcher before the desktop shell relaunches. */
     shutdownPrep: () => post<void>('/app/shutdown-prep'),
   },

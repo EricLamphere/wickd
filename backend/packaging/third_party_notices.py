@@ -6,8 +6,12 @@ under a copyleft license (GPL/AGPL/LGPL/SSPL) or an unrecognized one; see
 license_policy.py. Base builds simply don't have wickd-pro installed, so the
 same command works for both tiers.
 
+Writes two files into --out-dir: THIRD_PARTY_NOTICES.txt (every license text,
+for people) and THIRD_PARTY_NOTICES.json (the same, structured, read by the
+About page via GET /api/app/third-party; see app/notices.py).
+
 Usage:
-  python packaging/third_party_notices.py --repo <wickd root> [--out FILE] [--check]
+  python packaging/third_party_notices.py --repo <wickd root> [--out-dir DIR] [--check]
 
 Exit codes: 0 ok, 1 policy violation, 2 a source couldn't be read.
 """
@@ -16,8 +20,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import sys
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from license_policy import Component, problems
@@ -43,6 +49,10 @@ OVERRIDES: dict[tuple[str, str], tuple[str, str]] = {
     ),
     ("npm", "khroma"): ("MIT", "package.json has no license field; its license file is MIT."),
 }
+
+TEXT_FILE = "THIRD_PARTY_NOTICES.txt"
+JSON_FILE = "THIRD_PARTY_NOTICES.json"
+JSON_FORMAT = 1
 
 _RULE = "=" * 78
 _ECOSYSTEMS = (
@@ -79,12 +89,15 @@ def _summary_line(c: Component) -> str:
     return line
 
 
+def _text_id(text: str) -> str:
+    return hashlib.sha1(text.encode()).hexdigest()[:12]
+
+
 def _text_groups(components: list[Component]) -> list[tuple[list[str], str]]:
     groups: dict[str, tuple[list[str], str]] = {}
     for c in components:
         for text in c.texts:
-            key = hashlib.sha1(text.encode()).hexdigest()
-            groups.setdefault(key, ([], text))[0].append(f"{c.name} {c.version}".strip())
+            groups.setdefault(_text_id(text), ([], text))[0].append(f"{c.name} {c.version}".strip())
     return list(groups.values())
 
 
@@ -106,18 +119,48 @@ def render(components: list[Component]) -> str:
     return "\n".join(parts) + "\n"
 
 
+def render_json(components: list[Component], project_license: str, generated_at: str) -> dict:
+    """The notices as data: license texts stored once, referenced by id."""
+    texts = {_text_id(t): t for c in components for t in c.texts}
+    return {
+        "format": JSON_FORMAT,
+        "generated_at": generated_at,
+        "project_license": project_license,
+        "components": [
+            {
+                "ecosystem": c.ecosystem, "name": c.name, "version": c.version, "license": c.license,
+                "url": c.url, "note": c.note, "texts": [_text_id(t) for t in c.texts],
+            }
+            for c in components
+        ],
+        "texts": texts,
+    }
+
+
+def write_outputs(components: list[Component], repo: Path, out_dir: Path) -> None:
+    license_file = repo / "LICENSE"
+    project_license = license_file.read_text().strip() if license_file.is_file() else ""
+    generated_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / TEXT_FILE).write_text(render(components))
+    data = render_json(components, project_license, generated_at)
+    (out_dir / JSON_FILE).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    print(f"Wrote {out_dir / TEXT_FILE} and {JSON_FILE}")
+
+
 def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", type=Path, required=True, help="wickd repository root")
-    parser.add_argument("--out", type=Path, help="where to write the notices file")
+    parser.add_argument("--out-dir", type=Path, help=f"where to write {TEXT_FILE} and {JSON_FILE}")
     parser.add_argument("--check", action="store_true", help="only enforce the license policy")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
     args = _parse_args(argv)
+    repo = args.repo.resolve()
     try:
-        components = collect(args.repo.resolve())
+        components = collect(repo)
     except (SourceError, OSError, ValueError) as exc:
         print(f"third_party_notices: {exc}", file=sys.stderr)
         return 2
@@ -127,10 +170,8 @@ def main(argv: list[str]) -> int:
         print("\n".join(f"  {i}" for i in issues), file=sys.stderr)
         return 1
     print(f"License policy OK: {len(components)} third-party components, none copyleft.")
-    if args.out and not args.check:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(render(components))
-        print(f"Wrote {args.out}")
+    if args.out_dir and not args.check:
+        write_outputs(components, repo, args.out_dir)
     return 0
 
 

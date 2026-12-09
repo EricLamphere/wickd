@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { WickdIcon } from './WickdIcon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Sparkles } from 'lucide-react';
+import { Info, Sparkles } from 'lucide-react';
 import { api } from '../lib/api';
 import { GlobalSettingsModal } from './GlobalSettingsModal';
 import { GlobalSetupModal } from './GlobalSetupModal';
@@ -187,6 +187,16 @@ export default function Header() {
           >
             <Sparkles size={12} />
             {license?.entitled ? 'Pro' : 'Upgrade to Pro'}
+          </button>
+        )}
+        {location.pathname !== '/about' && (
+          <button
+            onClick={() => navigate('/about')}
+            className="p-1.5 rounded text-gray-500 hover:text-gray-300 hover:bg-surface-elevated transition-colors"
+            title="About wickd"
+            aria-label="About wickd"
+          >
+            <Info size={16} />
           </button>
         )}
         <button

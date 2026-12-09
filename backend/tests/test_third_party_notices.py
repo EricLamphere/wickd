@@ -184,17 +184,21 @@ def test_render_lists_components_and_dedupes_identical_texts() -> None:
 def test_main_fails_on_copyleft_and_writes_nothing(tmp_path: Path, monkeypatch) -> None:
     bad = [policy.Component("npm", "gpl-thing", "1.0", "GPL-3.0-only")]
     monkeypatch.setattr(notices, "collect", lambda repo: bad)
-    out = tmp_path / "NOTICES.txt"
-    assert notices.main(["--repo", str(tmp_path), "--out", str(out)]) == 1
+    out = tmp_path / "out"
+    assert notices.main(["--repo", str(tmp_path), "--out-dir", str(out)]) == 1
     assert not out.exists()
 
 
 def test_main_writes_notices_when_clean(tmp_path: Path, monkeypatch) -> None:
     good = [policy.Component("npm", "ok", "1.0", "MIT", texts=("mit text",))]
     monkeypatch.setattr(notices, "collect", lambda repo: good)
-    out = tmp_path / "NOTICES.txt"
-    assert notices.main(["--repo", str(tmp_path), "--out", str(out)]) == 0
-    assert "mit text" in out.read_text()
+    _write(tmp_path / "LICENSE", "MIT License (wickd)")
+    out = tmp_path / "out"
+    assert notices.main(["--repo", str(tmp_path), "--out-dir", str(out)]) == 0
+    assert "mit text" in (out / "THIRD_PARTY_NOTICES.txt").read_text()
+    data = json.loads((out / "THIRD_PARTY_NOTICES.json").read_text())
+    assert data["components"][0]["name"] == "ok"
+    assert data["project_license"] == "MIT License (wickd)"
 
 
 def test_main_reports_unreadable_source(tmp_path: Path, monkeypatch) -> None:
@@ -203,3 +207,22 @@ def test_main_reports_unreadable_source(tmp_path: Path, monkeypatch) -> None:
 
     monkeypatch.setattr(notices, "collect", boom)
     assert notices.main(["--repo", str(tmp_path), "--check"]) == 2
+
+
+def test_render_json_shares_text_ids_between_components() -> None:
+    comps = [
+        policy.Component("npm", "a", "1.0", "MIT", url="https://a.dev", texts=("same text",)),
+        policy.Component("cargo", "b", "2.0", "MIT", texts=("same text", "notice")),
+        policy.Component("native", "c", "3", "Public-Domain", note="no file"),
+    ]
+    data = notices.render_json(comps, project_license="MIT (wickd)", generated_at="2026-12-09T00:00:00Z")
+    a, b, c = data["components"]
+    assert a == {
+        "ecosystem": "npm", "name": "a", "version": "1.0", "license": "MIT",
+        "url": "https://a.dev", "note": "", "texts": a["texts"],
+    }
+    assert a["texts"][0] == b["texts"][0] and len(b["texts"]) == 2
+    assert c["texts"] == [] and c["note"] == "no file"
+    assert sorted(data["texts"].values()) == ["notice", "same text"]
+    assert data["project_license"] == "MIT (wickd)"
+    assert data["format"] == 1

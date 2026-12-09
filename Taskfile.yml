@@ -132,6 +132,13 @@ tasks:
     cmds:
       - backend/.venv/bin/python backend/packaging/third_party_notices.py --repo . --check
 
+  licenses:notices:
+    desc: Write THIRD_PARTY_NOTICES.txt/.json into src-tauri/binaries (what packaging ships), so the About page's third-party list also works running from source
+    deps:
+      - task: ensure:backend
+    cmds:
+      - backend/.venv/bin/python backend/packaging/third_party_notices.py --repo . --out-dir src-tauri/binaries
+
   kill:ports:
     desc: Kill any processes using the backend (8001) and frontend (5173) ports
     cmds:
@@ -368,8 +375,9 @@ tasks:
         echo "Bundled {{.ENV_FILE}} into the app."{{end}}
       - task: ai:runtime
       # Fails the build on a GPL/AGPL/LGPL/SSPL or unrecognized license in any
-      # bundled dependency; writes the notices file the app ships in Resources/.
-      - backend/.venv/bin/python backend/packaging/third_party_notices.py --repo . --out src-tauri/binaries/THIRD_PARTY_NOTICES.txt
+      # bundled dependency; writes THIRD_PARTY_NOTICES.txt/.json, shipped in Resources/
+      # (the About page reads the .json).
+      - backend/.venv/bin/python backend/packaging/third_party_notices.py --repo . --out-dir src-tauri/binaries
       - task: _package:sign-backend
       - task: _package:sign-llama
       # "-" = ad-hoc signing (local builds); release sets a Developer ID identity.

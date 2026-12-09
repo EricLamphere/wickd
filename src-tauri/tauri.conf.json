@@ -39,7 +39,8 @@
       "files": {
         "Resources/binaries/wickd-backend": "./binaries/wickd-backend",
         "Resources/binaries/llama": "./binaries/llama",
-        "Resources/THIRD_PARTY_NOTICES.txt": "./binaries/THIRD_PARTY_NOTICES.txt"
+        "Resources/THIRD_PARTY_NOTICES.txt": "./binaries/THIRD_PARTY_NOTICES.txt",
+        "Resources/THIRD_PARTY_NOTICES.json": "./binaries/THIRD_PARTY_NOTICES.json"
       }
     },
     "createUpdaterArtifacts": false

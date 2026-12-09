@@ -6,6 +6,7 @@ import { UpdateBar } from './components/updates/UpdateBar';
 import { NavHistoryProvider } from './lib/navHistoryContext';
 import Home from './routes/Home';
 import Pricing from './routes/Pricing';
+import { AboutPage } from './routes/About';
 import ProjectHome from './routes/Project/index';
 import ProjectLayout from './routes/Project/ProjectLayout';
 import ModelsPage from './routes/Project/Models';
@@ -32,6 +33,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/pricing" element={<Pricing />} />
+                <Route path="/about" element={<AboutPage />} />
                 <Route path="/projects/:projectId" element={<ProjectLayout />}>
                   <Route index element={<ProjectHome />} />
                   <Route path="models" element={<ModelsPage />} />

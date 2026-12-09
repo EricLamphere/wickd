@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
-import { BookOpen, FolderOpen, Plus, RefreshCw, Settings2 } from 'lucide-react';
+import { BookOpen, FolderOpen, Info, Plus, RefreshCw, Settings2 } from 'lucide-react';
 import type { NodeSearchHit, Project } from '../lib/api';
 import { nodeSearchSubtitle, nodeSearchUrl } from '../lib/nodeSearch';
 import { useNodeSearch } from '../lib/useNodeSearch';
@@ -166,6 +166,14 @@ export function HomeCommandPalette({
         title: 'Global settings',
         icon: <Settings2 size={14} />,
         onExecute: onOpenGlobalSettings,
+      },
+      {
+        id: 'action-about',
+        category: 'action',
+        title: 'About wickd',
+        subtitle: 'Version, license & open-source software',
+        icon: <Info size={14} />,
+        onExecute: () => onOpenUrl('/about'),
       },
     ];
 

@@ -3,6 +3,7 @@
 - GET  /api/app/info           wickd's version and whether this is the packaged desktop app
 - GET  /api/app/busy           what an update-and-restart would interrupt right now
 - POST /api/app/shutdown-prep  stop background work before the shell relaunches on a new version
+- GET  /api/app/third-party    third-party software notices for the About page
 """
 
 from datetime import UTC, datetime, timedelta
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import notices
 from app.api.init import active_run, global_setup_running
 from app.config import _is_frozen
 from app.db.engine import get_session
@@ -49,6 +51,13 @@ class BusyDto(BaseModel):
 @router.get("/info", response_model=AppInfoDto)
 async def app_info() -> AppInfoDto:
     return AppInfoDto(version=app_version(), desktop=_is_frozen())
+
+
+@router.get("/third-party", response_model=notices.ThirdPartyNoticesDto)
+async def third_party() -> notices.ThirdPartyNoticesDto:
+    """Bundled third-party components and their license texts (packaged app only)."""
+    loaded = notices.load_notices(notices.notices_path())
+    return loaded if loaded is not None else notices.ThirdPartyNoticesDto(available=False)
 
 
 def _project_activities(project: Project) -> list[ActivityDto]:

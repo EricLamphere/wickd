@@ -364,7 +364,8 @@ task dev:frontend    # vite on :5173, proxies /api → :8001
 task test:backend    # pytest --cov=app -q (run from backend/)
 task test            # pytest + tsc build
 task lint            # ruff check app tests
-task licenses:check  # fail if any dependency bundled into the app is GPL/AGPL/LGPL/SSPL or unrecognized (packaging runs it too and writes THIRD_PARTY_NOTICES.txt)
+task licenses:check  # fail if any dependency bundled into the app is GPL/AGPL/LGPL/SSPL or unrecognized (packaging runs it too and writes THIRD_PARTY_NOTICES.txt/.json)
+task licenses:notices  # write THIRD_PARTY_NOTICES.txt/.json into src-tauri/binaries so the About page lists them from source
 task ai:runtime      # fetch the pinned llama.cpp build (llama-server) into src-tauri/binaries/llama; dev uses it, packaging bundles + signs it
 task db:reset        # delete data/wickd.sqlite
 task package:app     # build + install the free desktop app (no wickd-pro, no .env needed)

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronRight, RotateCcw, X } from 'lucide-react';
+import { ChevronRight, Maximize2, Minimize2, RotateCcw, X } from 'lucide-react';
+import { usePersistedOpen } from '../../../../lib/usePersistedOpen';
 import type { Activity } from '../../lib/activity';
 import { formatElapsed, formatStartTime, isRowExpanded, panelRows } from '../../lib/activityView';
 import { DbtCommandInput } from '../DbtCommandRow';
@@ -7,6 +8,9 @@ import { CopyCommandButton } from './CopyCommandButton';
 import { BAR_TONE, STATUS_LABEL, StatusIcon } from './statusStyle';
 
 const LOG_TAIL = 8;
+const LOG_TAIL_EXPANDED = 40;
+/** One key for every project: expanding the panel is sticky across projects. */
+const EXPANDED_KEY = 'wickd:activity-panel-expanded';
 
 interface ActivityPanelProps {
   projectId: number;
@@ -31,6 +35,7 @@ export function ActivityPanel({
   projectId, activities, now, maxHeight, onOpen, onOpenInRuns, onCancel, onClose, onResetPosition,
 }: ActivityPanelProps) {
   const ordered = panelRows(activities);
+  const [wide, toggleWide] = usePersistedOpen(EXPANDED_KEY, false);
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(new Map());
   const toggle = (key: string) => setOverrides((prev) => {
     const next = new Map(prev);
@@ -42,11 +47,20 @@ export function ActivityPanel({
     <div
       role="region"
       aria-label="Running activity"
-      className="flex flex-col w-96 max-w-[calc(100vw-2rem)] max-h-full min-h-0 bg-gray-900 border border-gray-700 rounded-lg shadow-2xl pointer-events-auto"
+      className={`flex flex-col ${wide ? 'w-[48rem] h-[70vh]' : 'w-96'} max-w-[calc(100vw-2rem)] max-h-full min-h-0 bg-gray-900 border border-gray-700 rounded-lg shadow-2xl pointer-events-auto`}
       style={maxHeight !== undefined ? { maxHeight: Math.max(maxHeight, 160) } : undefined}
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-800">
         <span className="flex-1 text-xs font-semibold text-gray-200">Activity</span>
+        <button
+          type="button"
+          onClick={toggleWide}
+          className="p-1 rounded text-gray-400 hover:bg-gray-800 hover:text-gray-200"
+          aria-label={wide ? 'Shrink activity panel' : 'Expand activity panel'}
+          title={wide ? 'Shrink' : 'Expand'}
+        >
+          {wide ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+        </button>
         {onResetPosition && (
           <button
             type="button"
@@ -77,6 +91,7 @@ export function ActivityPanel({
             activity={a}
             now={now}
             expanded={isRowExpanded(ordered, a.key, overrides)}
+            wide={wide}
             onToggle={() => toggle(a.key)}
             onOpen={onOpen}
             onOpenInRuns={onOpenInRuns}
@@ -95,6 +110,8 @@ interface ActivityRowProps {
   activity: Activity;
   now: number;
   expanded: boolean;
+  /** the panel is expanded: longer log tails */
+  wide: boolean;
   onToggle: () => void;
   onOpen: (activity: Activity) => void;
   onOpenInRuns: (activity: Activity) => void;
@@ -106,7 +123,7 @@ function elapsedOf(a: Activity, now: number): string | null {
   return formatElapsed((a.finishedAt ?? now) - a.startedAt);
 }
 
-function ActivityRow({ activity: a, now, expanded, onToggle, onOpen, onOpenInRuns, onCancel }: ActivityRowProps) {
+function ActivityRow({ activity: a, now, expanded, wide, onToggle, onOpen, onOpenInRuns, onCancel }: ActivityRowProps) {
   const elapsed = elapsedOf(a, now);
   const startedAt = a.startedAt !== null ? formatStartTime(a.startedAt, now) : null;
   return (
@@ -135,22 +152,23 @@ function ActivityRow({ activity: a, now, expanded, onToggle, onOpen, onOpenInRun
         </button>
         {a.kind === 'run' && a.commandLine && <CopyCommandButton command={a.commandLine} />}
       </div>
-      {expanded && <RowDetails activity={a} onOpen={onOpen} onOpenInRuns={onOpenInRuns} onCancel={onCancel} />}
+      {expanded && <RowDetails activity={a} wide={wide} onOpen={onOpen} onOpenInRuns={onOpenInRuns} onCancel={onCancel} />}
     </div>
   );
 }
 
 interface RowDetailsProps {
   activity: Activity;
+  wide: boolean;
   onOpen: (activity: Activity) => void;
   onOpenInRuns: (activity: Activity) => void;
   onCancel: (activity: Activity) => Promise<void>;
 }
 
-function RowDetails({ activity: a, onOpen, onOpenInRuns, onCancel }: RowDetailsProps) {
+function RowDetails({ activity: a, wide, onOpen, onOpenInRuns, onCancel }: RowDetailsProps) {
   const [cancelling, setCancelling] = useState(false);
   const pct = a.progress && a.progress.total > 0 ? Math.round((a.progress.done / a.progress.total) * 100) : null;
-  const tail = a.log.slice(-LOG_TAIL);
+  const tail = a.log.slice(-(wide ? LOG_TAIL_EXPANDED : LOG_TAIL));
 
   const cancel = async () => {
     setCancelling(true);
@@ -174,7 +192,7 @@ function RowDetails({ activity: a, onOpen, onOpenInRuns, onCancel }: RowDetailsP
         </div>
       )}
       {tail.length > 0 && (
-        <pre className="max-h-28 overflow-y-auto px-2 py-1 rounded bg-gray-950 font-mono text-[11px] leading-snug text-gray-400 whitespace-pre-wrap break-all">
+        <pre className={`${wide ? 'max-h-96' : 'max-h-28'} overflow-y-auto px-2 py-1 rounded bg-gray-950 font-mono text-[11px] leading-snug text-gray-400 whitespace-pre-wrap break-all`}>
           {tail.join('\n')}
         </pre>
       )}

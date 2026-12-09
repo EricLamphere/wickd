@@ -29,10 +29,11 @@ export function GlobalSettingsModal({ onClose, initialTab = 'settings' }: { onCl
     { id: 'subscription', label: 'Subscription' },
   ];
 
+  // top pinned just under the app header (h-12): content changes only move the bottom edge
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-14 pb-4 bg-black/60" onClick={onClose}>
       <div
-        className="bg-surface-panel border border-gray-700 rounded-lg shadow-2xl w-[1200px] max-h-[90vh] flex flex-col"
+        className="bg-surface-panel border border-gray-700 rounded-lg shadow-2xl w-[1200px] max-w-[calc(100vw-2rem)] max-h-full flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800 shrink-0">

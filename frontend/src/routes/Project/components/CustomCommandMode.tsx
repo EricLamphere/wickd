@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, CalendarClock, History, SquareTerminal } from 'lucide-react';
+import { ArrowLeft, CalendarClock, History, Play, SquareTerminal } from 'lucide-react';
 import { loadCommandHistory, normalizeCommand, runCustomCommand } from '../lib/customCommand';
 
 interface CustomCommandModeProps {
@@ -114,7 +114,11 @@ export function CustomCommandMode({ projectId, initialCommand, autoSubmit, onBac
           className="flex items-center gap-1 text-[10px] text-gray-500 hover:text-gray-200 border border-gray-700 rounded px-1.5 py-0.5 shrink-0 disabled:opacity-40">
           <CalendarClock size={11} />Schedule
         </button>
-        <kbd className="text-[10px] text-gray-600 border border-gray-700 rounded px-1.5 py-0.5 shrink-0">↵ run</kbd>
+        <button onClick={() => submit(command)} disabled={!normalizeCommand(command) || submitting}
+          title="Run this command now (↵)"
+          className="flex items-center gap-1 text-[10px] text-gray-500 hover:text-gray-200 border border-gray-700 rounded px-1.5 py-0.5 shrink-0 disabled:opacity-40">
+          <Play size={11} />Run
+        </button>
       </div>
 
       {error && (

@@ -38,7 +38,8 @@
       "exceptionDomain": "127.0.0.1",
       "files": {
         "Resources/binaries/wickd-backend": "./binaries/wickd-backend",
-        "Resources/binaries/llama": "./binaries/llama"
+        "Resources/binaries/llama": "./binaries/llama",
+        "Resources/THIRD_PARTY_NOTICES.txt": "./binaries/THIRD_PARTY_NOTICES.txt"
       }
     },
     "createUpdaterArtifacts": false

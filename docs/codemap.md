@@ -98,6 +98,13 @@ backend/app/
   watcher/
     service.py    — WatcherManager (ONE shared watchfiles thread for all projects, routes changes by path); also watches .git/HEAD, .git/index, .git/refs/ to emit git_status_changed; also watches each project's docs folder (WatchedProject.docs_dir, may be the repo root's docs/) → docs_pages_changed (docs_page_paths())
 
+backend/packaging/ — desktop app build helpers (not part of `app`, run with the backend venv)
+  wickd.spec      — PyInstaller spec for the bundled backend (adds wickd_pro to hiddenimports when installed)
+  check_pro_native.py — refuses a pure-Python wickd_pro install before a Pro build
+  license_policy.py — pure: classify() an SPDX-ish license expression ok / copyleft (GPL/AGPL/LGPL/SSPL, unless an allowed WITH exception) / unknown; problems(); Component dataclass; tested in test_license_policy.py
+  notice_sources.py — collects what the .app bundles: python (runtime closure of wickd-backend + wickd-pro, plus PyInstaller's bootloader), npm (non-dev package-lock entries), cargo (`cargo metadata` runtime deps for the host triple), native (CPython, OpenSSL, SQLite, mpdecimal, liblzma, llama.cpp); license texts from each package's LICENSE/COPYING files
+  third_party_notices.py — CLI run by `task _package:app` (and `task licenses:check` with --check): applies hand-reviewed OVERRIDES, fails (exit 1) on a policy violation, writes src-tauri/binaries/THIRD_PARTY_NOTICES.txt (shipped as Contents/Resources/THIRD_PARTY_NOTICES.txt; identical license texts deduped); tested in test_third_party_notices.py
+
 frontend/
   build/iifePlugin.ts — Vite plugin: `import code from './x.ts?iife'` = the module bundled by esbuild as one browser script (a string) defining `wickdQuery`; the DAG HTML export inlines the app's selector engine with it (type in src/vite-env.d.ts)
   test-fixtures/dbt-select/ — plan 35: a small dbt project (packages, versions, groups, sources, tests, YAML selectors) + generate.py, which records real `dbt ls` answers into src/routes/Project/lib/dbtSelect/parity.fixture.json (run with the backend venv; needs dbt-duckdb)

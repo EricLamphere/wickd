@@ -3,7 +3,7 @@
 Metrics have no model to query, so each widget's query is the SQL MetricFlow explains for it
 at the dashboard's period and grain (the same SQL a refresh runs), with the warehouse
 relations turned back into `{{ ref('…') }}` so the board follows the active dbt target.
-Widget type → chart: summary → kpi (one per metric), timeseries → line / area, bar → bar,
+Widget type → chart: summary → kpi (one per metric), timeseries → line / bar / area, bar → bar,
 leaderboard → horizontal bar, table → table, text → a text row. What dct boards can't express
 (previous-period comparisons, drill, monitor bands, relative periods) is dropped, with a note.
 """
@@ -128,14 +128,14 @@ def _charts_for(e: ExportWidget, query: str, notes: list[str]) -> list[tuple[str
     chart: dict[str, Any] = {"title": _title(w), "query": query}
     if isinstance(o, TimeseriesOptions):
         x = _time_column(e.group_by) or f"{METRIC_TIME}__day"
-        chart |= {"type": "line" if o.style == "line" else "area", "x": x, "x_label": "Date"}
+        chart |= {"type": o.style if o.style in ("line", "bar") else "area", "x": x, "x_label": "Date"}
         if o.split_by:
             chart |= {"y": metrics[0], "color": o.split_by, "y_label": humanize(metrics[0])}
             if len(metrics) > 1:
                 notes.append(f"{w.id}: split by {o.split_by}, so only {metrics[0]} is charted")
         else:
             chart |= {"y": _y(metrics), "y_label": humanize(metrics[0]) if len(metrics) == 1 else "Value"}
-        if o.style == "stacked" and o.split_by:
+        if o.style in ("stacked", "bar") and o.split_by:
             chart["style"] = {"stack": "zero"}
     elif isinstance(o, BarOptions):
         chart |= {"type": "bar", "x": o.dimension, "y": _y(metrics), "x_label": humanize(o.dimension or ""),

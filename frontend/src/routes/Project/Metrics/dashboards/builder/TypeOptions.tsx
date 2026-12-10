@@ -97,8 +97,14 @@ export function TypeOptions({ widget, dimensions, onChange }: Props) {
             onChange={(v) => set('show_previous', v ? null : false)} />
           <Toggle label="Show the trend" checked={opt(widget, 'trend', true)} onChange={(v) => set('trend', v ? null : false)} />
           {opt(widget, 'trend', true) && (
-            <Toggle label="Show the previous period on the trend" checked={opt(widget, 'previous_line', true)}
-              onChange={(v) => set('previous_line', v ? null : false)} />
+            <>
+              <Toggle label="Show the previous period on the trend" checked={opt(widget, 'previous_line', true)}
+                onChange={(v) => set('previous_line', v ? null : false)} />
+              <Row label="Trend style">
+                <Select value={opt(widget, 'trend_style', 'line')} onChange={(v) => set('trend_style', v === 'line' ? null : v)}
+                  options={[{ value: 'line', label: 'Line' }, { value: 'bar', label: 'Bars' }]} />
+              </Row>
+            </>
           )}
         </>
       );
@@ -107,17 +113,20 @@ export function TypeOptions({ widget, dimensions, onChange }: Props) {
         <>
           <Row label="Style">
             <Select value={opt(widget, 'style', 'line')} onChange={(v) => set('style', v === 'line' ? null : v)}
-              options={[{ value: 'line', label: 'Line' }, { value: 'area', label: 'Area' }, { value: 'stacked', label: 'Stacked area' }]} />
+              options={[{ value: 'line', label: 'Line' }, { value: 'bar', label: 'Bars' }, { value: 'area', label: 'Area' }, { value: 'stacked', label: 'Stacked area' }]} />
           </Row>
           <Row label="Grain"><Select value={opt(widget, 'grain', 'auto')} options={GRAINS} onChange={(v) => set('grain', v === 'auto' ? null : v)} /></Row>
-          <Row label="Split by" hint="One line per value (top N); the comparison isn't drawn when split.">
+          <Row label="Split by" hint="One line per value (top N), or one stacked bar per period; the comparison isn't drawn when split.">
             <Select value={opt<string | null>(widget, 'split_by', null)} options={dims} allowNone="Don't split" onChange={(v) => set('split_by', v)} />
           </Row>
           {opt<string | null>(widget, 'split_by', null) && (
             <Row label="Top N values"><NumberInput value={opt(widget, 'top_n', 5)} min={1} max={20} onChange={(v) => set('top_n', v)} /></Row>
           )}
           <Row label="Several metrics"><Select value={opt(widget, 'layout', 'auto')} options={LAYOUTS} onChange={(v) => set('layout', v === 'auto' ? null : v)} /></Row>
-          <Toggle label="Start the y-axis at zero" checked={opt(widget, 'zero_baseline', true)} onChange={(v) => set('zero_baseline', v ? null : false)} />
+          {/* bars always start at zero */}
+          {opt<string>(widget, 'style', 'line') !== 'bar' && (
+            <Toggle label="Start the y-axis at zero" checked={opt(widget, 'zero_baseline', true)} onChange={(v) => set('zero_baseline', v ? null : false)} />
+          )}
           <FormatOptions widget={widget} onChange={onChange} />
         </>
       );

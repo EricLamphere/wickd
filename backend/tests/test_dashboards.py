@@ -317,6 +317,14 @@ def test_broken_widgets(widget: dict, message: str) -> None:
         _plan(widget)
 
 
+def test_bar_styles_run_the_same_queries() -> None:
+    for kind, key in (("timeseries", "style"), ("summary", "trend_style")):
+        line = _plan({"type": kind, "metrics": ["revenue"]})
+        assert _plan({"type": kind, "metrics": ["revenue"], "options": {key: "bar"}}).queries == line.queries
+    with pytest.raises(WidgetBroken, match="invalid options: trend_style"):
+        _plan({"type": "summary", "metrics": ["revenue"], "options": {"trend_style": "pie"}})
+
+
 def test_all_time() -> None:
     plan = _plan({"type": "summary", "metrics": ["revenue"]}, period={"current": "all_time"})
     assert "start" not in _roles(plan)["total"] and plan.previous is None and plan.grain == "month"

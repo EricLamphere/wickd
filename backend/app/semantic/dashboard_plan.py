@@ -50,10 +50,11 @@ class SummaryOptions(_Options):
     show_change: bool = True  # the change % badge
     show_previous: bool = True  # "vs <previous total> · <previous dates>"
     previous_line: bool = True  # the previous period under the trend
+    trend_style: Literal["line", "bar"] = "line"
 
 
 class TimeseriesOptions(_Options):
-    style: Literal["line", "area", "stacked"] = "line"
+    style: Literal["line", "bar", "area", "stacked"] = "line"  # bar: stacked when split
     grain: Grain = "auto"  # auto = the dashboard's grain
     split_by: Name | None = None
     top_n: int = Field(default=5, ge=1, le=20)

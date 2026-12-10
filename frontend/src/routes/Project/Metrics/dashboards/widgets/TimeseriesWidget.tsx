@@ -1,12 +1,13 @@
 // Time series: each metric over time at the widget's grain; with a comparison, the previous
-// period is a faded gray line lined up under the current one (period by period). Split by a
-// dimension draws its top N values instead (no comparison then). Metrics whose scales differ
+// period is a faded gray line lined up under the current one (period by period). As bars, it's a
+// gray bar beside each current one. Split by a dimension draws its top N values instead (stacked
+// when drawn as bars; no comparison then). Metrics whose scales differ
 // 10× get their own charts (layout auto), else they share one. Drag across the chart to
 // highlight periods: it zooms on them (Reset zoom goes back). Right-click offers the value menu
 // for the highlighted periods (or the one under the pointer), e.g. apply them as the dashboard's
 // date range. Metric notes covering its periods show as shaded bands with a pin (plan 30).
 import { useMemo, useState } from 'react';
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DashboardWidget, DateRange, WidgetResultDto } from '../../../../../lib/dashboardsApi';
 import { formatTime } from '../../lib/metricSeries';
 import {
@@ -15,6 +16,7 @@ import {
 import { AXIS_TICK, BAND, exportSeries, GRID, Legend, MARKER, PREVIOUS, seriesColor, SURFACE, TooltipBox } from './chartTheme';
 import { toNumber } from '../../lib/metricSeries';
 import { rangeBetween, zoomedIndexes } from '../timeRange';
+import { barDomain } from './periodBars';
 import { rangePick, ResetZoom, useZoom, type Interaction, type ZoomProps } from './zoom';
 import type { MetricNoteDto } from '../../../../../lib/notesApi';
 import { notesFor, notesOnSeries } from '../../notes/lib/metricNotes';
@@ -96,8 +98,13 @@ const pointX = (s: { activeLabel?: unknown } | null | undefined): number | null 
   return s?.activeLabel == null || Number.isNaN(x) ? null : x;
 };
 
-function Chart({ data, height, grain, format, style, zero, overlay, interaction, notes = [] }: {
-  data: ChartData; height: number; grain: string; format: MetricFormat; style: string; zero: boolean; overlay?: MonitorOverlay | null;
+/** A monitor's flagged period on its bar: a dot at the bar's end. */
+function FlagDot({ x, y, width, tone }: { x?: number | string; y?: number | string; width?: number | string; tone: 'fail' | 'warn' }) {
+  return <circle cx={Number(x) + Number(width) / 2} cy={Number(y)} r={4} fill={MARKER[tone]} stroke={SURFACE} strokeWidth={1.5} />;
+}
+
+function Chart({ data, height, grain, format, style, split, zero, overlay, interaction, notes = [] }: {
+  data: ChartData; height: number; grain: string; format: MetricFormat; style: string; split: boolean; zero: boolean; overlay?: MonitorOverlay | null;
   interaction: Interaction; notes?: MetricNoteDto[];
 }) {
   const notePopover = useNotesPopover();
@@ -114,12 +121,15 @@ function Chart({ data, height, grain, format, style, zero, overlay, interaction,
     return v === null || v === undefined ? [] : [{ x: f.x, y: v, tone: f.tone }];
   }) : [];
   const stacked = style === 'stacked';
+  const bars = style === 'bar';
+  const firstBar = data.lines.find((l) => !l.previous)?.key;
   return (
-    <div className="flex flex-col gap-1 min-w-0" data-export-series={exportSeries('time', data.xs.map((x) => formatTime(x, grain)),
+    <div className="flex flex-col gap-1 min-w-0" data-export-series={exportSeries(bars ? 'category' : 'time', data.xs.map((x) => formatTime(x, grain)),
       data.lines.map((l) => ({ label: l.label, color: l.color, values: l.values })))}>
       <Legend items={data.lines.map((l) => ({ label: l.label, color: l.color, faded: l.previous }))} />
       <ResponsiveContainer width="100%" height={height}>
         <ComposedChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }} style={{ cursor: 'crosshair', userSelect: 'none' }}
+          barGap={1} barCategoryGap="20%"
           onMouseDown={(s, e) => {
             const x = pointX(s);
             if (x !== null && (e as { button?: number }).button === 0) setDrag({ a: x, b: x });
@@ -142,10 +152,11 @@ function Chart({ data, height, grain, format, style, zero, overlay, interaction,
             onMenu(rangePick(x, zoom, grain), e.clientX, e.clientY);
           }}>
           <CartesianGrid vertical={false} stroke={GRID} />
-          <XAxis dataKey="x" type="number" scale="time" domain={['dataMin', 'dataMax']} tick={AXIS_TICK}
+          <XAxis dataKey="x" type="number" scale="time" domain={bars ? barDomain(data.xs, grain) : ['dataMin', 'dataMax']} tick={AXIS_TICK}
+            ticks={bars ? data.xs : undefined}
             tickFormatter={(v: number) => formatTime(v, grain)} stroke={GRID} minTickGap={28} />
           <YAxis tick={AXIS_TICK} tickFormatter={(v: number) => formatMetric(v, format, true)} stroke={GRID} width={52}
-            domain={zero ? [0, 'auto'] : ['auto', 'auto']} />
+            domain={zero || bars ? [0, 'auto'] : ['auto', 'auto']} />
           <Tooltip isAnimationActive={false} cursor={{ stroke: 'rgb(var(--text-muted))', strokeWidth: 1 }}
             content={({ active, label }) => {
               const i = data.xs.indexOf(Number(label));
@@ -154,7 +165,14 @@ function Chart({ data, height, grain, format, style, zero, overlay, interaction,
                 rows={data.lines.map((l) => ({ label: l.label, color: l.color, value: l.values[i] ?? null, dashed: l.previous }))} />;
             }} />
           {overlay && <Area dataKey="band" stroke="none" fill={BAND} isAnimationActive={false} connectNulls activeDot={false} />}
-          {data.lines.map((l) => (l.previous ? (
+          {data.lines.map((l) => (bars ? (
+            <Bar key={l.key} dataKey={l.key} fill={l.color} fillOpacity={l.previous ? 0.55 : 1} stackId={split ? 'stack' : undefined}
+              barSize={data.xs.length === 1 ? 36 : undefined} maxBarSize={36} radius={split ? 0 : [3, 3, 0, 0]} isAnimationActive={false}
+              label={l.key === firstBar && flagged.length > 0 ? (p: { x?: number | string; y?: number | string; width?: number | string; index?: number }) => {
+                const flag = flagged.find((f) => f.x === data.xs[p.index ?? -1]);
+                return flag ? <FlagDot x={p.x} y={p.y} width={p.width} tone={flag.tone} /> : <g />;
+              } : undefined} />
+          ) : l.previous ? (
             <Line key={l.key} dataKey={l.key} stroke={l.color} strokeOpacity={0.55} strokeWidth={1.5} strokeDasharray="4 3"
               dot={false} activeDot={false} isAnimationActive={false} connectNulls={false} />
           ) : style === 'line' ? (
@@ -169,7 +187,7 @@ function Chart({ data, height, grain, format, style, zero, overlay, interaction,
             <ReferenceArea x1={Math.min(drag.a, drag.b)} x2={Math.max(drag.a, drag.b)} fill="rgb(var(--brand-500))" fillOpacity={0.15}
               stroke="rgb(var(--brand-500))" strokeOpacity={0.5} ifOverflow="hidden" />
           )}
-          {flagged.length > 0 && (
+          {flagged.length > 0 && !bars && (
             <Scatter data={flagged} dataKey="y" isAnimationActive={false}
               shape={(p: { cx?: number; cy?: number; payload?: { tone: 'fail' | 'warn' } }) => (
                 <circle cx={p.cx} cy={p.cy} r={4} fill={MARKER[p.payload?.tone ?? 'warn']} stroke={SURFACE} strokeWidth={1.5} />
@@ -204,7 +222,7 @@ export function TimeseriesWidget(props: Props) {
     return (
       <div className="relative h-full">
         {reset}
-        <Chart data={data} height={height - (data.lines.length > 1 ? 16 : 0)} grain={grain} format={format} style={style} zero={zero}
+        <Chart data={data} height={height - (data.lines.length > 1 ? 16 : 0)} grain={grain} format={format} style={style} split={!!split} zero={zero}
           overlay={metrics.length === 1 ? overlay : null} interaction={interaction} notes={notesOf(metrics)} />
       </div>
     );
@@ -216,7 +234,7 @@ export function TimeseriesWidget(props: Props) {
       {metrics.map((m) => (
         <div key={m} className="min-w-0">
           <span className="text-[10px] text-gray-400">{labels.get(m) ?? m}</span>
-          <Chart data={zoomed(metricLines(widget, result, [m], labels), zoom)} height={each} grain={grain} format={format} style={style} zero={zero}
+          <Chart data={zoomed(metricLines(widget, result, [m], labels), zoom)} height={each} grain={grain} format={format} style={style} split={false} zero={zero}
             interaction={interaction} notes={notesOf([m])} />
         </div>
       ))}

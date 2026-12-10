@@ -1,6 +1,6 @@
 // Metric summary: the period's total (its own query, never a sum of the trend), the previous
 // period's total and the change (green/red by "higher is better"), and the trend with the
-// previous period drawn faded underneath. Each part but the total can be turned off. Drag
+// previous period drawn faded underneath (a line, or vertical bars side by side). Each part but the total can be turned off. Drag
 // across the trend to zoom it on those periods (the total stays the whole period's);
 // right-click it for the value menu (zoom, apply as the dashboard's date range, drill, investigate).
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import {
 import { formatTime } from '../../lib/metricSeries';
 import { rangeBetween, zoomedIndexes } from '../timeRange';
 import { PREVIOUS, seriesColor, SURFACE, TooltipBox } from './chartTheme';
+import { trendBars } from './periodBars';
 import { rangePick, ResetZoom, useZoom, type Interaction, type ZoomProps } from './zoom';
 
 const TONE = { good: 'text-emerald-400 bg-emerald-950/40', bad: 'text-red-400 bg-red-950/40', flat: 'text-gray-400 bg-gray-800/60' };
@@ -25,8 +26,8 @@ const TREND_W = 200;
 const TREND_H = 40;
 const TREND_PAD = 3;
 
-function Trend({ points, previous, color, label, grain, format, interaction }: {
-  points: TrendPoint[]; previous: (number | null)[]; color: string; label: string; grain: string | null; format: MetricFormat;
+function Trend({ points, previous, bars, color, label, grain, format, interaction }: {
+  points: TrendPoint[]; previous: (number | null)[]; bars: boolean; color: string; label: string; grain: string | null; format: MetricFormat;
   interaction: Interaction;
 }) {
   const [hover, setHover] = useState<{ i: number; clientX: number; clientY: number } | null>(null);
@@ -36,7 +37,10 @@ function Trend({ points, previous, color, label, grain, format, interaction }: {
   const values = points.map((p) => p.v);
   const prev = previous.filter((v): v is number => v !== null);
   const max = Math.max(...values, ...prev, 0);
-  const pts = plotPoints(values, TREND_W, TREND_H, TREND_PAD, max);
+  const barred = bars ? trendBars(values, points.map((p) => p.prev), TREND_W, TREND_H) : null;
+  // where the pointer snaps to: the line's points, or the middle of each period's slot
+  const pts = barred ? barred.current.map((b, i) => ({ x: (i + 0.5) * barred.slot, y: b.y }))
+    : plotPoints(values, TREND_W, TREND_H, TREND_PAD, max);
   const prevPts = prev.length > 1 ? plotPoints(prev, (TREND_W * (prev.length - 1)) / Math.max(1, values.length - 1), TREND_H, TREND_PAD, max) : [];
   const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -62,28 +66,40 @@ function Trend({ points, previous, color, label, grain, format, interaction }: {
     e.stopPropagation();
     interaction.onMenu(rangePick(at.x, interaction.zoom, periodGrain), e.clientX, e.clientY);
   };
+  const slot = barred?.slot ?? 0; // bars: the highlight covers whole slots
   const band = drag && drag.a !== drag.b
-    ? { x: Math.min(pts[drag.a].x, pts[drag.b].x), w: Math.abs(pts[drag.a].x - pts[drag.b].x) } : null;
+    ? { x: Math.min(pts[drag.a].x, pts[drag.b].x) - slot / 2, w: Math.abs(pts[drag.a].x - pts[drag.b].x) + slot } : null;
+  const compared = barred ? barred.previous.some((b) => b !== null) : prevPts.length > 1;
   const at = hover ? points[hover.i] : undefined;
   const dot = hover ? pts[hover.i] : undefined;
   return (
     <div className="relative w-full h-full cursor-crosshair select-none" onMouseMove={onMove} onMouseDown={onDown} onMouseUp={onUp}
       onMouseLeave={() => { setHover(null); setDrag(null); }} onContextMenu={onMenu}>
       <svg viewBox={`0 0 ${TREND_W} ${TREND_H}`} preserveAspectRatio="none" className="w-full h-full" aria-hidden="true">
-        {prevPts.length > 1 && (
+        {!barred && prevPts.length > 1 && (
           <path d={linePath(prevPts)} fill="none" stroke="rgb(var(--gray-500))" strokeOpacity={0.6} strokeWidth={1.25}
             strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />
         )}
         {band && <rect x={band.x} y={0} width={band.w} height={TREND_H} fill="rgb(var(--brand-500))" fillOpacity={0.18} />}
-        <path d={areaPath(pts, TREND_H)} fill={color} fillOpacity={0.15} />
-        <path d={linePath(pts)} fill="none" stroke={color} strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
-        {dot && (
+        {barred ? (
+          <>
+            {dot && !band && <rect x={dot.x - slot / 2} y={0} width={slot} height={TREND_H} fill="rgb(var(--text-muted))" fillOpacity={0.25} />}
+            {barred.current.map((b, i) => <rect key={points[i].x} {...b} fill={color} />)}
+            {barred.previous.map((b, i) => b && <rect key={points[i].x} {...b} fill={PREVIOUS} fillOpacity={0.55} />)}
+          </>
+        ) : (
+          <>
+            <path d={areaPath(pts, TREND_H)} fill={color} fillOpacity={0.15} />
+            <path d={linePath(pts)} fill="none" stroke={color} strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
+          </>
+        )}
+        {dot && !barred && (
           <line x1={dot.x} x2={dot.x} y1={0} y2={TREND_H} stroke="rgb(var(--text-muted))" strokeWidth={1}
             vectorEffect="non-scaling-stroke" />
         )}
       </svg>
       {/* the dot is HTML so the stretched SVG doesn't squash it into an ellipse */}
-      {dot && (
+      {dot && !barred && (
         <span className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full border pointer-events-none"
           style={{ borderColor: SURFACE, left: `${(dot.x / TREND_W) * 100}%`, top: `${(dot.y / TREND_H) * 100}%`, background: color }} />
       )}
@@ -95,7 +111,7 @@ function Trend({ points, previous, color, label, grain, format, interaction }: {
         }}>
           <TooltipBox title={grain ? formatTime(at.x, grain) : String(new Date(at.x).toLocaleDateString())} format={format} rows={[
             { label, color, value: at.v },
-            ...(prevPts.length > 1 ? [{ label: `${label} (previous)`, color: PREVIOUS, value: at.prev, dashed: true }] : []),
+            ...(compared ? [{ label: `${label} (previous)`, color: PREVIOUS, value: at.prev, dashed: true }] : []),
           ]} />
         </div>,
         document.body,
@@ -115,6 +131,7 @@ export function SummaryWidget(props: {
   const showTrend = opt(widget, 'trend', true);
   const showChange = opt(widget, 'show_change', true);
   const showPrevious = opt(widget, 'show_previous', true);
+  const trendAsBars = opt<string>(widget, 'trend_style', 'line') === 'bar';
   const previousLine = opt(widget, 'previous_line', true);
   const { total, total_previous: totalPrev, trend, trend_previous: trendPrev } = result.queries;
   const time = `metric_time__${result.grain}`;
@@ -152,7 +169,7 @@ export function SummaryWidget(props: {
             )}
             {showTrend && trendPoints.length > 1 && (
               <div className="flex-1 min-h-[24px]">
-                <Trend points={trendPoints} previous={zoomed ? trendPoints.map((p) => p.prev) : prevPoints} color={seriesColor(i)}
+                <Trend points={trendPoints} previous={zoomed ? trendPoints.map((p) => p.prev) : prevPoints} bars={trendAsBars} color={seriesColor(i)}
                   label={labels.get(m) ?? m} grain={result.grain} format={format} interaction={interaction} />
               </div>
             )}

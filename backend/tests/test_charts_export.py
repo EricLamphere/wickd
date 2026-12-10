@@ -81,6 +81,15 @@ def test_timeseries_several_metrics_without_split() -> None:
     assert board["charts"]["t"]["type"] == "line"
 
 
+@pytest.mark.parametrize("split", [None, "order__channel"])
+def test_timeseries_as_bars(split: str | None) -> None:
+    w = _w("t", "timeseries", ["revenue"], 100, style="bar", **({"split_by": split} if split else {}))
+    board, _ = _board([_ew(w, group_by=("metric_time__day", *([split] if split else [])))])
+    chart = board["charts"]["t"]
+    assert chart["type"] == "bar" and chart["x"] == "metric_time__day"
+    assert chart.get("style") == ({"stack": "zero"} if split else None)
+
+
 def test_bar_leaderboard_table() -> None:
     board, _ = _board([
         _ew(_w("by-cat", "bar", ["revenue"], 50, dimension="order__category", orientation="horizontal")),

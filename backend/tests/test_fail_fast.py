@@ -36,6 +36,12 @@ shop:
 DUCKDB = "shop:\n  target: dev\n  outputs:\n    dev:\n      type: duckdb\n"
 
 
+@pytest.fixture(autouse=True)
+def fake_dbt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests only look at dbt's arguments; CI has no dbt installed."""
+    monkeypatch.setattr("app.dbt.runner.venv_dbt", lambda: Path("/venv/bin/dbt"))
+
+
 def _profiles(directory: Path, text: str) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "profiles.yml").write_text(text)

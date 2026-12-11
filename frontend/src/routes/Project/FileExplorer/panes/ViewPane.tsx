@@ -5,6 +5,7 @@ import { RotateCw, WrapText, Save, Trash2 } from 'lucide-react';
 import { format as sqlFormat } from 'sql-formatter';
 import { api, type FileContentDto, type GraphDto, type ModelNode } from '../../../../lib/api';
 import { readStored, writeStored } from '../../../../lib/stickyTab';
+import { editorViewKey, rememberEditorView } from '../../../../lib/editorViewState';
 import { useTheme } from '../../../../lib/useTheme';
 import { registerExtractCteAction } from './extractCteAction';
 import { registerMetricNoteAction } from './metricNoteAction';
@@ -277,6 +278,9 @@ export function ViewPane({
 
               // Store editor ref for imperative scroll
               editorRef.current = editor;
+
+              // Back to where this file was left, unless a deep link says where to go
+              rememberEditorView(editor, editorViewKey('files', projectId, openFile.path), { restore: !yamlTargetRef.current });
 
               // Scroll to (and flash) the deep-linked test, metric, source, column…
               if (yamlTargetRef.current) setTimeout(() => revealTarget(editor), 50);

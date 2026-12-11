@@ -41,6 +41,12 @@ def error_detail(text: str) -> str:
     return detail[-1500:] or "dbt show failed"
 
 
+def failure_detail(stdout: str, stderr: str) -> str:
+    """error_detail() of a failed dbt command. dbt reports errors on stdout; stderr may only hold
+    Python's shutdown noise, so it's used just when stdout doesn't have the error."""
+    return error_detail(stdout if "Encountered an error:" in stdout else f"{stdout}\n{stderr}")
+
+
 class ExecutionError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)

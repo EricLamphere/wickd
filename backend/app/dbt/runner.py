@@ -4,12 +4,13 @@ import os
 import shlex
 import signal
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.dbt.fail_fast import fail_fast_profiles
 from app.dbt.shared_gate import SharedGate
 from app.dbt.venv import venv_dbt
 from app.events.bus import Event, bus
@@ -59,6 +60,25 @@ def process_env(req: RunRequest) -> dict[str, str] | None:
         return req.env
     base = dict(os.environ if req.env is None else req.env)
     return {**base, "DBT_POPULATE_CACHE": base.get("DBT_POPULATE_CACHE", "false")}
+
+
+def _profile_directories(req: RunRequest) -> list[Path]:
+    """Where dbt looks for profiles.yml for this request, in order (see build_args())."""
+    env = os.environ if req.env is None else req.env
+    configured = env.get("DBT_PROFILES_DIR")
+    from_env = [req.project_path / Path(configured).expanduser()] if configured else []
+    home = Path.home() / ".dbt"
+    if req.inject_profiles_dir:
+        return [req.project_path, *from_env, home]
+    return from_env or [req.project_path, home]
+
+
+def _with_profiles_dir(args: list[str], profiles_dir: Path) -> list[str]:
+    """`args` reading profiles.yml from `profiles_dir` instead of wherever they said."""
+    if "--profiles-dir" not in args:
+        return [*args, "--profiles-dir", str(profiles_dir)]
+    value = args.index("--profiles-dir") + 1
+    return [*args[:value], str(profiles_dir), *args[value + 1:]]
 
 
 LOCK_WAIT_LOG_S = 1.0
@@ -195,6 +215,18 @@ class DbtRunner:
         args += list(req.extra)
         return args
 
+    @contextlib.contextmanager
+    def invocation(self, req: RunRequest) -> Iterator[list[str]]:
+        """build_args() to run dbt with, valid inside the block. A read-only `dbt show` reports a bad
+        query at once instead of letting the adapter retry it for minutes (fail_fast.py)."""
+        args = self.build_args(req)
+        typed = any(a == "--profiles-dir" or a.startswith("--profiles-dir=") for a in req.extra)
+        if req.command not in _NO_CACHE_COMMANDS or typed:
+            yield args
+            return
+        with fail_fast_profiles(_profile_directories(req)) as profiles_dir:
+            yield args if profiles_dir is None else _with_profiles_dir(args, profiles_dir)
+
     async def run(self, req: RunRequest, *, timeout: float | None = None) -> tuple[int, bytes, bytes]:
         """Acquire the per-project lock and run dbt, returning (returncode, stdout, stderr).
 
@@ -206,30 +238,35 @@ class DbtRunner:
         queued = time.monotonic()
         async with lock, asyncio.timeout(None) as deadline:
             _log_lock_wait(req, queued)
-            if timeout is not None:
-                deadline.reschedule(asyncio.get_running_loop().time() + timeout)
-            args = self.build_args(req)
-            pid = req.project_id
-            append_project_log(str(req.project_path), f">>> {command_line(req)}", pid)
-            proc = await asyncio.create_subprocess_exec(
-                *args,
-                cwd=str(req.project_path),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                env=process_env(req),
-            )
-            try:
-                stdout_bytes, stderr_bytes = await proc.communicate()
-            except asyncio.CancelledError:
-                # e.g. a caller's timeout: don't leave dbt running after the lock is released
-                proc.kill()
-                await proc.wait()
-                append_project_log(str(req.project_path), f"<<< dbt {req.command} CANCELLED", pid)
-                raise
-            rc = proc.returncode or 0
-            status = "OK" if rc == 0 else f"FAILED (rc={rc})"
-            append_project_log(str(req.project_path), f"<<< dbt {req.command} {status}", pid)
-            return rc, stdout_bytes, stderr_bytes
+            with self.invocation(req) as args:
+                return await self._run_locked(req, args, deadline, timeout)
+
+    async def _run_locked(
+        self, req: RunRequest, args: list[str], deadline: asyncio.Timeout, timeout: float | None
+    ) -> tuple[int, bytes, bytes]:
+        if timeout is not None:
+            deadline.reschedule(asyncio.get_running_loop().time() + timeout)
+        pid = req.project_id
+        append_project_log(str(req.project_path), f">>> {command_line(req)}", pid)
+        proc = await asyncio.create_subprocess_exec(
+            *args,
+            cwd=str(req.project_path),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env=process_env(req),
+        )
+        try:
+            stdout_bytes, stderr_bytes = await proc.communicate()
+        except asyncio.CancelledError:
+            # e.g. a caller's timeout: don't leave dbt running after the lock is released
+            proc.kill()
+            await proc.wait()
+            append_project_log(str(req.project_path), f"<<< dbt {req.command} CANCELLED", pid)
+            raise
+        rc = proc.returncode or 0
+        status = "OK" if rc == 0 else f"FAILED (rc={rc})"
+        append_project_log(str(req.project_path), f"<<< dbt {req.command} {status}", pid)
+        return rc, stdout_bytes, stderr_bytes
 
     async def run_lines(self, req: RunRequest, *, locked: bool = True) -> AsyncIterator[str]:
         """Like run(), but yields each output line (stdout and stderr merged) as dbt prints it,
@@ -243,33 +280,38 @@ class DbtRunner:
         queued = time.monotonic()
         async with lock:
             _log_lock_wait(req, queued)
-            pid = req.project_id
-            append_project_log(str(req.project_path), f">>> {command_line(req)}", pid)
-            proc = await asyncio.create_subprocess_exec(
-                *self.build_args(req),
-                cwd=str(req.project_path),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-                env=process_env(req),
-                limit=RUN_LINES_LIMIT,
-                start_new_session=True,  # its own process group, so stopping it stops its children too
-            )
-            assert proc.stdout is not None
-            try:
-                while raw := await proc.stdout.readline():
-                    yield raw.decode(errors="replace").rstrip("\n")
-                rc = await proc.wait()
-            finally:
-                if proc.returncode is None:  # stopped early: don't leave dbt (or its children) running
-                    await _stop(proc)
-                    append_project_log(str(req.project_path), f"<<< dbt {req.command} CANCELLED", pid)
-            status = "OK" if rc == 0 else f"FAILED (rc={rc})"
-            append_project_log(str(req.project_path), f"<<< dbt {req.command} {status}", pid)
+            with self.invocation(req) as args:
+                async with aclosing(self._run_lines_locked(req, args)) as lines:
+                    async for line in lines:
+                        yield line
+
+    async def _run_lines_locked(self, req: RunRequest, args: list[str]) -> AsyncIterator[str]:
+        pid = req.project_id
+        append_project_log(str(req.project_path), f">>> {command_line(req)}", pid)
+        proc = await asyncio.create_subprocess_exec(
+            *args,
+            cwd=str(req.project_path),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            env=process_env(req),
+            limit=RUN_LINES_LIMIT,
+            start_new_session=True,  # its own process group, so stopping it stops its children too
+        )
+        assert proc.stdout is not None
+        try:
+            while raw := await proc.stdout.readline():
+                yield raw.decode(errors="replace").rstrip("\n")
+            rc = await proc.wait()
+        finally:
+            if proc.returncode is None:  # stopped early: don't leave dbt (or its children) running
+                await _stop(proc)
+                append_project_log(str(req.project_path), f"<<< dbt {req.command} CANCELLED", pid)
+        status = "OK" if rc == 0 else f"FAILED (rc={rc})"
+        append_project_log(str(req.project_path), f"<<< dbt {req.command} {status}", pid)
 
     async def stream(self, req: RunRequest) -> AsyncIterator[tuple[str, str]]:
         lock = self._lock_for(req.project_id)
         async with lock:
-            args = self.build_args(req)
             topic = f"project:{req.project_id}"
             started_at = datetime.now(UTC).isoformat()
             label = command_label(req)
@@ -279,9 +321,10 @@ class DbtRunner:
             )
             ended = [False]  # set once run_finished / run_error is published
             try:
-                async with aclosing(self._stream_locked(req, args, topic, started_at, label, ended)) as inner:
-                    async for item in inner:
-                        yield item
+                with self.invocation(req) as args:
+                    async with aclosing(self._stream_locked(req, args, topic, started_at, label, ended)) as inner:
+                        async for item in inner:
+                            yield item
             finally:
                 self._current.pop(req.project_id, None)
                 if not ended[0]:

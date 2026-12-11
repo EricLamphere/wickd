@@ -79,6 +79,7 @@ wickd/
 │   │   │   ├── init_scripts.py      # Read/write init/*.sh custom scripts
 │   │   │   ├── debug_parser.py      # Parse dbt debug stdout → structured DebugResult with per-check status
 │   │   │   ├── drift.py             # diff_columns / is_eligible_for_drift_check — column drift helpers
+│   │   │   ├── fail_fast.py         # Temporary profiles.yml for `dbt show` with dbt-athena query retries off, so bad queries fail at once
 │   │   │   ├── probe.py             # probe_warehouse_columns() — actual column names via dbt show --inline (drift + docs generator); probe_many_warehouse_columns() — many nodes in one dbt show via adapter.get_columns_in_relation (drift)
 │   │   │   ├── schema_yaml.py       # document_node() — splices `- name:` entries into the node's schema YAML without re-serialising it
 │   │   │   ├── column_lineage.py    # SQL-first column lineage (sqlglot); LineageJob prep + trace_job (poolable worker fn)

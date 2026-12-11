@@ -9,6 +9,7 @@ import { api, type FileNode, type GraphDto, type ModelNode } from '../../../lib/
 import { useProjectEvents } from '../../../lib/sse';
 import { DataTable } from '../../../components/DataTable';
 import { useTheme } from '../../../lib/useTheme';
+import { editorViewKey, rememberEditorView } from '../../../lib/editorViewState';
 import { bindEditorKey, isSaveShortcut } from '../../../lib/editorKeys';
 import NavRail from '../components/NavRail';
 import { PageTitle } from '../components/PageHeader';
@@ -609,6 +610,8 @@ export default function WorkspacePage() {
     editor.onDidChangeCursorSelection((e) => {
       setHasSelection(!e.selection.isEmpty());
     });
+    // Back to where this file was left (after the listener above, so a restored selection counts)
+    if (openPathRef.current) rememberEditorView(editor, editorViewKey('workspace', id, openPathRef.current));
 
     // Gutter bar marking the query Run would execute, colored by the last run's status
     indicatorRef.current?.dispose();
@@ -920,7 +923,7 @@ export default function WorkspacePage() {
       onMouseDown.dispose();
       decorations.clear();
     };
-  }, []);
+  }, [id]);
 
   const handleEditorChange = (value: string | undefined) => {
     const v = value ?? '';

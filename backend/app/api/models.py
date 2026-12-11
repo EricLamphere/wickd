@@ -20,6 +20,7 @@ from app.dbt.runner import RunRequest, runner
 from app.dbt.show_parser import parse_show_json
 from app.dbt.unit_test_diff import parse_unit_test_diff
 from app.logs.project_logger import append_project_log
+from app.semantic.execute import failure_detail
 
 router = APIRouter(prefix="/api/projects", tags=["models"])
 
@@ -436,7 +437,7 @@ async def show_model(
     stderr = stderr_bytes.decode(errors="replace")
 
     if returncode != 0:
-        detail = stderr[-1000:] or stdout[-1000:]
+        detail = failure_detail(stdout, stderr)
         append_project_log(project.path, f"<<< dbt show --select {model_name} FAILED", project_id)
         for line in detail.splitlines():
             if line.strip():

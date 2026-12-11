@@ -22,7 +22,7 @@ The page has three resizable panels:
 
 Open or create a `.sql` file in the file tree. **+** (or **New file** on a folder's right-click menu) creates `untitled.sql` — then `untitled 2.sql`, `untitled 3.sql`, … — and puts the cursor in the editor, so you can start typing right away; rename it later: double-click it in the tree, or click it and press **Enter** (macOS) or **F2** (the same as on the Files page), or use the right-click menu. The name is selected without its extension (`test` of `test.sql`), so typing replaces just the name. **Enter** saves the new name and **Escape** cancels. On Windows/Linux, **Enter** opens the clicked file or folder.
 
-The page always opens on a file: the one you had open last time (remembered per project, also after restarting wickd), or, when there isn't one or it's gone, the first file in the tree.
+The page always opens on a file: the one you had open last time (remembered per project, also after restarting wickd), or, when there isn't one or it's gone, the first file in the tree. Within a session, each file reopens at the scroll position and cursor you left it at.
 
 The editor supports full SQL syntax highlighting, bracket colorization, and auto-indent.
 
@@ -66,6 +66,7 @@ Click **Run** or press `Cmd+Enter`. Only the query under the cursor runs: querie
 - Default limit: 100 rows (configurable up to 5000 by including a `LIMIT` clause in your SQL)
 - If your SQL ends with `LIMIT <n>`, that value is used and the default is ignored
 - Results persist in `sessionStorage` so they survive navigation within the browser session
+- A query with an error fails on the first try and shows the database's message. On Athena, dbt would otherwise retry it up to five times (several minutes); wickd turns those retries off for queries and previews only, so builds keep your profile's `num_retries`
 
 ---
 

@@ -11,8 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.init import load_project_env
 from app.db.engine import get_session
 from app.db.models import Project, ProjectEnvVar
+from app.dbt.runner import RunRequest, process_env, runner
 from app.dbt.venv import venv_dbt
 from app.logs.project_logger import append_project_log
+from app.semantic.execute import failure_detail
 
 router = APIRouter(prefix="/api/projects", tags=["workspace"])
 
@@ -160,7 +162,7 @@ async def compile_workspace_sql(
     stderr = stderr_bytes.decode(errors="replace")
 
     if proc.returncode != 0:
-        detail = stderr[-1000:] or stdout[-1000:]
+        detail = failure_detail(stdout, stderr)
         append_project_log(project.path, "<<< dbt compile --inline FAILED", project_id)
         for line in detail.splitlines():
             if line.strip():
@@ -226,19 +228,23 @@ async def run_workspace_sql(
     env = await load_project_env(project_id)
     append_project_log(project.path, f">>> dbt show --inline ... --limit {limit}", project_id)
 
+    # Not through runner.run(): a query shouldn't wait behind a long build on the project's lock.
+    # inject_profiles_dir=False: dbt finds profiles.yml itself (DBT_PROFILES_DIR, project, ~/.dbt).
+    req = RunRequest(
+        project_id=project_id, project_path=Path(project.path), command="show",
+        extra=("--inline", sql, "--limit", str(limit), "--output", "json"),
+        env=env, inject_profiles_dir=False,
+    )
     try:
-        proc = await asyncio.create_subprocess_exec(
-            str(venv_dbt()),
-            "show",
-            "--inline", sql,
-            "--limit", str(limit),
-            "--output", "json",
-            cwd=project.path,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-            env=env,
-        )
-        stdout_bytes, stderr_bytes = await proc.communicate()
+        with runner.invocation(req) as args:
+            proc = await asyncio.create_subprocess_exec(
+                *args,
+                cwd=project.path,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=process_env(req),
+            )
+            stdout_bytes, stderr_bytes = await proc.communicate()
     except FileNotFoundError:
         raise HTTPException(status_code=503, detail="dbt executable not found")
     except Exception as exc:  # noqa: BLE001 — error is logged/reported below
@@ -249,7 +255,7 @@ async def run_workspace_sql(
     stderr = stderr_bytes.decode(errors="replace")
 
     if proc.returncode != 0:
-        detail = stderr[-1000:] or stdout[-1000:]
+        detail = failure_detail(stdout, stderr)
         append_project_log(project.path, "<<< dbt show --inline FAILED", project_id)
         for line in detail.splitlines():
             if line.strip():

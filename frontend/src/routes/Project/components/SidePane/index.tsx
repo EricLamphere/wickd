@@ -135,6 +135,7 @@ function DataPreviewPanel({ projectId, model, previewCache, onPreviewCached }: D
           <DataTable
             columns={cached.columns.map((c) => ({ key: c }))}
             rows={cached.rows as unknown[][]}
+            exportName={model.name}
           />
         )}
       </div>

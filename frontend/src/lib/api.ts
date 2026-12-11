@@ -1091,7 +1091,7 @@ export const api = {
       post<ExportResult>(`/projects/${projectId}/exports/dag`, body),
     dashboard: (projectId: number, body: DagExportRequest) =>
       post<ExportResult>(`/projects/${projectId}/exports/dashboard`, body),
-    /** a metric chart as PNG, or its rows as CSV */
+    /** a metric chart as PNG, or its rows (or any DataTable's) as CSV */
     chart: (projectId: number, body: DagExportRequest) =>
       post<ExportResult>(`/projects/${projectId}/exports/chart`, body),
     /** a Runs page invocation log as plain text */

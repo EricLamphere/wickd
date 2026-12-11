@@ -121,7 +121,8 @@ async def export_chart(
     body: DagExportRequestDto,
     session: AsyncSession = Depends(get_session),
 ) -> ExportResultDto:
-    """One metric chart (a metric page chart or the Investigate widget) as a PNG, or its rows as CSV."""
+    """One metric chart (a metric page chart or the Investigate widget) as a PNG, or its rows as CSV; also
+    the rows of any results table (the shared DataTable's CSV button)."""
     return await _export(project_id, body, session, "chart")
 
 

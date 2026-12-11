@@ -555,15 +555,6 @@ export function overlayFromPoints(points: MonitorPointDto[]): MonitorOverlay {
   return { band, flagged };
 }
 
-/** CSV of a result (RFC 4180 quoting), for "Copy CSV". */
-export function toCsv(columns: string[], rows: unknown[][]): string {
-  const cell = (v: unknown) => {
-    const s = v == null ? '' : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [columns.map(cell).join(','), ...rows.map((r) => r.map(cell).join(','))].join('\n');
-}
-
 /** `widget` as another type: metrics trimmed to what it takes; Bar / Top N get a dimension if they lack one. */
 export function changeType(widget: DashboardWidget, type: WidgetType, catalog: SemanticCatalogDto): DashboardWidget {
   if (type === widget.type) return widget;

@@ -4,7 +4,7 @@ import type { SemanticCatalogDto } from '../../../../lib/semanticApi';
 import {
   addMetric, alignPrevious, canvasWidthOf, orderWidgets, placeWidget, widthLockLines, changeType, clampCanvasWidth, querySignature, signatures, railWidth, requiredRole, categories, changeRatio, changeTone, currentLabel, duplicateWidget, filterFor, formatChange,
   formatMetric, historyOf, insertWidget, monitorForWidget, moveWidget, newWidget, newWidgetId, overlayFromPoints, rangeLabel,
-  pxToWidth, record, redo, removeMetric, sameConfig, resized, resolveCompare, snapHeight, snapWidth, widthCss, widthToPx, resolveCurrent, separateCharts, series, sortCategories, toCsv, undo, widgetFromQuery,
+  pxToWidth, record, redo, removeMetric, sameConfig, resized, resolveCompare, snapHeight, snapWidth, widthCss, widthToPx, resolveCurrent, separateCharts, series, sortCategories, undo, widgetFromQuery,
   withDashboardFilter, withOption,
 } from './dashboardModel';
 
@@ -221,10 +221,6 @@ describe('shaping results', () => {
     expect(filterFor('customer__region', '∅')).toBe("{{ Dimension('customer__region') }} is null");
     const d = withDashboardFilter(doc([]), 'x');
     expect(withDashboardFilter(d, 'x')).toBe(d);
-  });
-
-  it('writes CSV', () => {
-    expect(toCsv(['a', 'b'], [['x,y', null]])).toBe('a,b\n"x,y",');
   });
 });
 

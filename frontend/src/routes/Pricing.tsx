@@ -34,7 +34,7 @@ const FEATURES: PlanFeature[] = [
   { label: 'SQL Workspace', base: true, pro: true },
   { label: 'Health check, schema drift & source freshness', base: true, pro: true },
   { label: 'Documentation generator for schema YAML', base: true, pro: true },
-  { label: 'Data preview & failing test rows', base: true, pro: true },
+  { label: 'Data preview & failing test rows, with CSV download', base: true, pro: true },
   { label: 'Unit tests — results, expected vs actual rows & accept actual', base: true, pro: true },
   { label: 'Column profiling & test coverage heatmap', base: true, pro: true },
   { label: 'Run history, run timeline & DAG durations overlay', base: true, pro: true },

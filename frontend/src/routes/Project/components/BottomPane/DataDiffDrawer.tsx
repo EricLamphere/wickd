@@ -69,7 +69,7 @@ function DuplicateKeys({ diff }: { diff: DataDiffDto }) {
 /** One model's data diff: headline, counts, changed columns, schema, samples, and rerun options. */
 export function DataDiffDrawer({ projectId, diff, running, metrics, onCompareMetric, onRerun, onClose }: Props) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onClose(); } };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);

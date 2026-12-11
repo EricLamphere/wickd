@@ -3,7 +3,7 @@
 // the DOM by lib/dashboardExport's capture, like dashboards.)
 import type { WidgetQueryDto, WidgetResultDto } from '../../../../lib/dashboardsApi';
 import type { MetricQueryBody } from '../../../../lib/semanticApi';
-import { toCsv } from '../dashboards/dashboardModel';
+import { toCsv } from '../../../../lib/csv';
 
 /** Roles in the order a chart's "own" query is looked for (the comparison's come last). */
 const MAIN_ROLES = ['current', 'total', 'trend'];

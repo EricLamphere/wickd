@@ -14,7 +14,7 @@ The page has three resizable panels:
 |---|---|
 | File tree (left) | Create, browse, rename, and delete `.sql` files in the workspace folder |
 | Editor (center) | Monaco editor with Code and Compiled SQL tabs |
-| Results pane (right) | Query output — columns and rows; drag the handle to open/close |
+| Results pane (right) | Query output — columns and rows; **Copy** or **CSV** (save the rows to a file) above the table; drag the handle to open/close |
 
 ---
 

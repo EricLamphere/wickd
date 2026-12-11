@@ -20,7 +20,7 @@ export function TableWidget({ widget, result, labels, onMenu }: {
   return (
     <div className="h-full min-h-0" data-export-table={JSON.stringify({ columns: data.columns, rows: data.rows.slice(0, 200) })}>
       <DataTable columns={data.columns.map((c, i) => ({ key: c, align: i >= data.keyColumns ? 'right' as const : undefined }))}
-        rows={data.rows} onRowContextMenu={rowMenu} className="h-full" />
+        rows={data.rows} onRowContextMenu={rowMenu} className="h-full" exportName={widget.title || 'table'} />
     </div>
   );
 }

@@ -107,6 +107,7 @@ export function FailedTestRow({ projectId, node, failedRowsCache, onFailedRowsCa
               <DataTable
                 columns={cached.columns.map((c) => ({ key: c }))}
                 rows={cached.rows}
+                exportName={`${node.name}-failed-rows`}
               />
             </div>
           )}

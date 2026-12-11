@@ -84,6 +84,7 @@ export function FailedRowsPanel({ projectId, model, failedRowsCache, onFailedRow
           <DataTable
             columns={cached.columns.map((c) => ({ key: c }))}
             rows={cached.rows}
+            exportName={`${model.unique_id.split('.')[2] ?? 'test'}-failed-rows`}
           />
         )}
       </div>

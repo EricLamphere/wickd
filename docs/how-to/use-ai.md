@@ -49,7 +49,7 @@ Switch the chat box from **Ask** to **Query data**, then ask a question about th
 
 1. Wicky writes one read-only SQL query (using `{{ ref() }}`) and explains it. **Nothing runs yet.**
 2. Review the SQL — edit it if you like — and click **Run**. It runs with `dbt show` against your active target, returning at most 100 rows. If another dbt command is running, it waits for it first.
-3. The rows appear in a table. With the bundled model, Wicky then answers your question from them automatically; with a remote endpoint, click **Answer from results** (the rows are sent to that server).
+3. The rows appear in a table. With the bundled model, Wicky then answers your question from them automatically; with a remote endpoint, click **Answer from results** (the rows are sent to that server). The answer is text with the key numbers; the rows stay in the table, where **CSV** downloads them.
 
 Only single `SELECT` queries can run: wickd checks the SQL and refuses anything that writes, changes settings or uses Jinja other than `ref()` / `source()`. Small models do best with one question at a time.
 

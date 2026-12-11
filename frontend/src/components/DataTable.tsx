@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Copy, Check, Grid3x3, AlignLeft } from 'lucide-react';
+import { TableCsvButton } from './TableCsvButton';
+import { buildTextFormat, cellValueAt, extendTo } from '../lib/textTable';
 
 export interface ColumnDef {
   key: string;
@@ -24,6 +26,8 @@ interface DataTableProps {
   onRowContextMenu?: (rowIndex: number, x: number, y: number) => void;
   /** extra classes for one cell (e.g. data diff's changed values) */
   cellClassName?: (rowIndex: number, colIndex: number) => string | undefined;
+  /** what the rows are (e.g. a model's name), for Download CSV's suggested file name */
+  exportName?: string;
 }
 
 type ViewMode = 'grid' | 'text';
@@ -49,15 +53,6 @@ const FONT_CLASS: Record<NonNullable<DataTableProps['fontSize']>, string> = {
   '2xs': 'text-[11px]',
 };
 
-function buildTextFormat(cols: ColumnDef[], dataRows: unknown[][], widths: number[]): string {
-  const header = cols.map((col, ci) => col.key.padEnd(widths[ci])).join(' | ') + ' |';
-  const sep    = widths.map(w => '-'.repeat(w)).join('-+-') + '-+';
-  const lines  = dataRows.map(row =>
-    cols.map((_, ci) => String(row[ci] ?? '').padEnd(widths[ci])).join(' | ') + ' |'
-  );
-  return [header, sep, ...lines].join('\n');
-}
-
 export function DataTable({
   columns,
   rows,
@@ -66,6 +61,7 @@ export function DataTable({
   fontSize = 'xs',
   onRowContextMenu,
   cellClassName,
+  exportName = 'results',
 }: DataTableProps) {
   // ── Grid state ────────────────────────────────────────────────────────────
   const [selection, setSelection]   = useState<Selection | null>(null);
@@ -81,6 +77,8 @@ export function DataTable({
   // ── Text view rect-selection state ────────────────────────────────────────
   const [textSel, setTextSel]       = useState<Selection | null>(null);
   const [textDragging, setTextDragging] = useState(false);
+  /** what a drag or shift+click extends from: the mousedown point, or the clicked cell's value */
+  const textAnchorRef = useRef<Selection | null>(null);
   const preRef       = useRef<HTMLPreElement>(null);
   const textWrapRef  = useRef<HTMLDivElement>(null);
   const [charWidth, setCharWidth]   = useState(0);
@@ -96,6 +94,11 @@ export function DataTable({
       return Math.max(col.key.length, maxData);
     }),
   [columns, rows]);
+
+  const tableText = useMemo(
+    () => (viewMode === 'text' ? buildTextFormat(columns.map((c) => c.key), rows, colWidths) : ''),
+    [viewMode, columns, rows, colWidths],
+  );
 
   // Measure monospace character metrics after the <pre> is in the DOM
   useEffect(() => {
@@ -118,7 +121,7 @@ export function DataTable({
   const copyAll = useCallback(() => {
     let text: string;
     if (viewMode === 'text') {
-      const full = buildTextFormat(columns, rows, colWidths);
+      const full = tableText;
       if (textSel && charWidth > 0) {
         const n = normalizeSelection(textSel);
         text = full.split('\n')
@@ -137,7 +140,7 @@ export function DataTable({
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     }).catch(() => undefined);
-  }, [columns, rows, colWidths, viewMode, textSel, charWidth]);
+  }, [columns, rows, tableText, viewMode, textSel, charWidth]);
 
   // ── Grid keyboard ─────────────────────────────────────────────────────────
   const handleGridCopy = useCallback(() => {
@@ -225,17 +228,32 @@ export function DataTable({
     e.preventDefault(); // block native text selection (also blocks automatic focus transfer)
     textWrapRef.current?.focus(); // restore focus so keyboard events reach the wrapper
     const { row, col } = getCharPos(e);
-    setTextSel({ startRow: row, startCol: col, endRow: row, endCol: col });
+    // shift+click extends the selection, like the grid; anything else starts from the cursor
+    const anchor = e.shiftKey && textAnchorRef.current
+      ? textAnchorRef.current
+      : { startRow: row, startCol: col, endRow: row, endCol: col };
+    textAnchorRef.current = anchor;
+    setTextSel(extendTo(anchor, row, col));
     setTextDragging(true);
   }, [getCharPos]);
 
   const handleTextMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!textDragging) return;
+    const anchor = textAnchorRef.current;
+    if (!textDragging || !anchor) return;
     const { row, col } = getCharPos(e);
-    setTextSel(prev => prev ? { ...prev, endRow: row, endCol: col } : null);
+    setTextSel(extendTo(anchor, row, col));
   }, [textDragging, getCharPos]);
 
-  const handleTextMouseUp = useCallback(() => setTextDragging(false), []);
+  const handleTextMouseUp = useCallback(() => {
+    if (!textDragging) return;
+    setTextDragging(false);
+    // a click (nothing dragged over) selects the whole value under it
+    if (!textSel || textSel.startRow !== textSel.endRow || textSel.startCol !== textSel.endCol) return;
+    const value = cellValueAt(tableText.split('\n'), colWidths, textSel.startRow, textSel.startCol);
+    if (!value) return;
+    textAnchorRef.current = value;
+    setTextSel(value);
+  }, [textDragging, textSel, tableText, colWidths]);
 
   // Cmd+C while the text view wrapper is focused copies rect selection
   const handleTextKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -243,7 +261,7 @@ export function DataTable({
       e.preventDefault();
       copyAll();
     }
-    if (e.key === 'Escape') setTextSel(null);
+    if (e.key === 'Escape') { setTextSel(null); textAnchorRef.current = null; }
   }, [copyAll]);
 
   // ── Text view overlay geometry ────────────────────────────────────────────
@@ -280,6 +298,7 @@ export function DataTable({
           {copied ? <Check size={12} className="text-green-400" /> : <Copy size={12} />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
+        <TableCsvButton columns={columns.map((c) => c.key)} rows={rows} name={exportName} className={toolbarBtn} />
 
         <div className="ml-auto flex items-center rounded overflow-hidden border border-gray-700/60">
           <button onClick={() => setViewMode('grid')} className={viewMode === 'grid' ? toggleActive : toggleInactive} title="View as grid">
@@ -311,7 +330,7 @@ export function DataTable({
             onMouseUp={handleTextMouseUp}
             onMouseLeave={handleTextMouseUp}
           >
-            {buildTextFormat(columns, rows, colWidths)}
+            {tableText}
           </pre>
 
           {overlayStyle && (

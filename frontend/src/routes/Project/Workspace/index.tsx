@@ -1322,6 +1322,7 @@ export default function WorkspacePage() {
                 <DataTable
                   columns={results.columns.map((col) => ({ key: col }))}
                   rows={results.rows as unknown[][]}
+                  exportName={openPath?.split('/').pop()?.replace(/\.sql$/, '') ?? 'query'}
                 />
               )}
               {!running && !runError && !results && (

@@ -133,7 +133,7 @@ export function QueryEntry({ projectId, message, onAnswer, busy }: QueryEntryPro
         <>
           {rows.length > 0 && (
             <div className="max-h-64 overflow-auto rounded border border-gray-800">
-              <DataTable columns={payload.columns.map((c) => ({ key: c }))} rows={rows} />
+              <DataTable columns={payload.columns.map((c) => ({ key: c }))} rows={rows} exportName="wicky-query" />
             </div>
           )}
           {payload.truncated && <span className="text-gray-500">Showing the first {rows.length} rows.</span>}

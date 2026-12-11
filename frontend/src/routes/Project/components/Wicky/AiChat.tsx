@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import ReactMarkdown from 'react-markdown';
 import { Database, Loader2, MessageCircle, Plus, Send, Square, Trash2, Wand2 } from 'lucide-react';
 import type { ModelNode } from '../../../../lib/api';
 import {
-  aiApi, aiErrorMessage, type AiConversationDto, type AiMessageDto, type AiProposalProgress, type AskHandlers,
+  aiApi, aiErrorMessage, type AiConversationDto, type AiMessageDto, type AiProposalProgress, type AiQueryPayload, type AskHandlers,
   type AskMode, type AskResult,
 } from '../../../../lib/aiApi';
 import { refactorApi } from '../../../../lib/refactorApi';
 import { ActionEntry } from './ActionEntry';
+import { AnswerText } from './AnswerText';
 import { QueryEntry } from './QueryEntry';
 import { RefactorCard } from './RefactorCard';
 import type { FocusHint, WickyAction, WickyChatMode } from '../../lib/wickyEvents';
@@ -79,7 +79,7 @@ export function Bubble({ role, children }: { role: AiMessageDto['role']; childre
       {children}
     </div>
   ) : (
-    <div className="prose-readme text-xs text-gray-300 break-words">{children}</div>
+    <div className="text-xs text-gray-300 break-words">{children}</div>
   );
 }
 
@@ -105,6 +105,10 @@ export function AiChat({
     () => (activeId === null ? [] : conversation.data?.messages ?? []),
     [activeId, conversation.data],
   );
+  const results = useMemo(() => messages.flatMap((m) => {
+    const rows = m.role === 'query' ? (m.payload as AiQueryPayload | null)?.rows : null;
+    return rows?.length ? [rows] : [];
+  }), [messages]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -286,14 +290,14 @@ export function AiChat({
           />
         ) : (
           <Bubble key={m.id} role={m.role}>
-            {m.role === 'assistant' ? <ReactMarkdown>{m.content}</ReactMarkdown> : m.content}
+            {m.role === 'assistant' ? <AnswerText text={m.content} results={results} /> : m.content}
           </Bubble>
         ))}
         {pending && (
           <>
             {pending.question !== null && <Bubble role="user">{pending.question}</Bubble>}
             {pending.answer
-              ? <Bubble role="assistant"><ReactMarkdown>{pending.answer}</ReactMarkdown></Bubble>
+              ? <Bubble role="assistant"><AnswerText text={pending.answer} results={results} streaming /></Bubble>
               : <span className="flex items-center gap-2 text-gray-500"><Loader2 size={12} className="animate-spin" /> {pending.waiting}</span>}
           </>
         )}

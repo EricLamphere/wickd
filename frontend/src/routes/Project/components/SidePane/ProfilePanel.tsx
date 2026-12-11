@@ -121,7 +121,7 @@ export default function ProfilePanel({ projectId, model }: ProfilePanelProps) {
           fmt(col.max_value),
         ]);
         return (
-          <DataTable columns={profileCols} rows={profileRows} />
+          <DataTable columns={profileCols} rows={profileRows} exportName={`${model.name}-profile`} />
         );
       })()}
     </div>

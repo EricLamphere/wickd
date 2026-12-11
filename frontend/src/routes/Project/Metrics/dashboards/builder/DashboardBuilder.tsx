@@ -150,7 +150,7 @@ export function DashboardBuilder({ projectId, slug, catalog, labels, target, onB
   const { dirty: draftDirty, apply: applyDraft } = draft;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (currentDialog()) return;
+      if (currentDialog() || e.defaultPrevented) return;
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === 'Escape') { if (present) setPresent(false); else void leave(() => setSelected(null)); return; }
       // ⌘Enter applies the Configure tab's changes, from any of its fields

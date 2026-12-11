@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import type { Components } from 'react-markdown';
 import { Loader2, Plus, Send, Square, Trash2 } from 'lucide-react';
 import { aiErrorMessage } from '../../lib/aiApi';
 import { api } from '../../lib/api';
 import { alertDialog, alertError } from '../../lib/dialogs';
 import { workspaceApi } from '../../lib/workspaceApi';
 import { Bubble } from '../Project/components/Wicky/AiChat';
+import { AnswerText } from '../Project/components/Wicky/AnswerText';
 import { WickyGate } from '../Project/components/Wicky/WickyContent';
 import { useWickyPaneLayout, WickyPaneFrame } from '../Project/components/Wicky/WickyPaneFrame';
 import { nodeRefUrl, parseNodeRef, wickyScopeLabel, type NodeRef } from './docsJoin';
@@ -168,14 +169,14 @@ function WorkspaceChat({ projectNames, selection }: { projectNames: string[]; se
         )}
         {messages.map((m) => (
           <Bubble key={m.id} role={m.role}>
-            {m.role === 'assistant' ? <ReactMarkdown components={markdown}>{m.content}</ReactMarkdown> : m.content}
+            {m.role === 'assistant' ? <AnswerText text={m.content} components={markdown} /> : m.content}
           </Bubble>
         ))}
         {pending && (
           <>
             <Bubble role="user">{pending.question}</Bubble>
             {pending.answer
-              ? <Bubble role="assistant"><ReactMarkdown components={markdown}>{pending.answer}</ReactMarkdown></Bubble>
+              ? <Bubble role="assistant"><AnswerText text={pending.answer} components={markdown} streaming /></Bubble>
               : <span className="flex items-center gap-2 text-gray-500"><Loader2 size={12} className="animate-spin" /> Thinking…</span>}
           </>
         )}

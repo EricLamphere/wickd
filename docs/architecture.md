@@ -564,7 +564,7 @@ POST   /api/projects/{id}/propagate/descriptions         Pro: build a "propagate
 GET    /api/projects/{id}/lineage/tag-flow?tag=          Pro: every column / exposure carrying data from columns tagged `tag` (default: first of PROPAGATE_TAGS) `{tag, tags, columns, exposures}`; 409 as above
 POST   /api/projects/{id}/propagate/tags                 Pro: build a "propagate" proposal adding inherited tags to columns' YAML (body `{tag?}`; default every PROPAGATE_TAGS tag); 202
 POST   /api/projects/{id}/exports/dashboard              same body and responses as exports/dag, for a dashboard export (html | png)
-POST   /api/projects/{id}/exports/chart                  same body and responses as exports/dag, for one metric chart (png | csv)
+POST   /api/projects/{id}/exports/chart                  same body and responses as exports/dag, for one metric chart (png | csv) or any DataTable's rows (csv)
 POST   /api/projects/{id}/exports/log                    same body and responses as exports/dag, for a Runs page invocation log (format log)
 POST   /api/projects/{id}/exports/dag                    write a DAG export the frontend rendered (body `{directory, filename, format: html|svg|png, content, encoding: utf8|base64, overwrite}`) into the chosen folder; 201 `{path, bytes}`, 400 `{field, message}` for a bad folder/name, 409 if the file exists and `overwrite` is false
 GET    /api/exports/default-dir                          default export folder: ~/Downloads, else the home directory

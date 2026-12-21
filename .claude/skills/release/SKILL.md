@@ -22,6 +22,11 @@ Run these and stop with a clear message if any fail:
 - Compute the new version from the argument (semver: `patch` → X.Y.Z+1, `minor` → X.Y+1.0, `major` → X+1.0.0; an explicit version must be valid semver and greater than the current one).
 - `gh release view v<new>` must fail (no existing release with that tag).
 - `git branch --show-current` must be `main`, and after `git fetch origin main`, `HEAD` must equal `origin/main`. Otherwise stop and ask the user to push or pull: the release pushes `main`, and that push must publish only the release commit.
+- The Tests workflow must be green on `HEAD` (CI has no dbt or wickd-pro installed, so it catches failures a local run can't): `gh run list --workflow tests.yml --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId,status,conclusion,url`.
+  - `completed` / `success`: continue.
+  - Still queued or running: wait with `gh run watch <databaseId> --exit-status` in the background (about 5 minutes), then continue only if it succeeds.
+  - Any other conclusion: stop, show the failing tests (`gh run view <databaseId> --log-failed`) and the run's URL. Don't bump or build. Release anyway only if the user explicitly says to after seeing the failure.
+  - No run listed: a run can take a few seconds to appear after a push, so check once more, then stop and tell the user.
 - `git status --short` — if there are uncommitted changes, list them for the user as a heads-up, but continue. They'd be in the build but not in the release commit or tag, so say that.
 - Refresh the MetricFlow compatibility table: `cd backend && .venv/bin/python scripts/metricflow_compat.py` (PyPI metadata → `app/semantic/compat_data.py`). If it changed, run `.venv/bin/pytest tests/test_semantic_compat.py -q` and tell the user the diff (new dbt-core patches or dbt-metricflow lines) so they can commit it before releasing. Bumping the pinned engine (`ENGINE_VERSION` in `app/semantic/sidecar_env.py`) is a separate, deliberate change: rerun the metricflow-bench kit in wickd-pro first.
 

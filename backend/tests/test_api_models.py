@@ -234,6 +234,8 @@ async def test_compiled_generic_test_selects_it_by_name(
     }
     manifest_path.write_text(json.dumps(data))
     fake = _FakeCompile(manifest_path)
+    # CI has no dbt installed, so the binary lookup is faked along with the process
+    monkeypatch.setattr("app.dbt.venv.venv_dbt", lambda: Path("dbt"))
     monkeypatch.setattr("app.api.models.asyncio.create_subprocess_exec", fake)
 
     resp = await client.get(f"/api/projects/{project_id}/models/{GENERIC_TEST_ID}/compiled")

@@ -8,6 +8,7 @@ import { DocumentModelButton, canDocument } from './DocumentModelButton';
 import { ImpactSummary } from './ImpactSummary';
 import { DataDiffCard } from './DataDiffCard';
 import { ModelNotesCard } from './ModelNotesCard';
+import { OpenInWorkspaceButton } from './OpenInWorkspaceButton';
 import { UnitTestsSection } from './UnitTestsSection';
 import { InheritDescriptionsButton } from '../propagation/InheritDescriptionsButton';
 import { childrenOfType, isSemanticType } from '../../lib/semantic';
@@ -602,6 +603,7 @@ export function PropertiesTab({
           <BookOpen className="w-4 h-4" />
           View docs
         </button>
+        <OpenInWorkspaceButton projectId={projectId} model={model} />
         {canDocument(model) && (
           <DocumentModelButton key={model.unique_id} projectId={projectId} model={model} />
         )}

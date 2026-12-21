@@ -51,7 +51,13 @@ MANIFEST = {
         "model.shop.stg_orders": _model("stg_orders", columns=("id",)),
         "model.dbt_utils.orders_util": _model("orders_util", package="dbt_utils"),
         "seed.shop.country_codes": {"resource_type": "seed", "name": "country_codes", "package_name": "shop"},
-        "test.shop.not_null_fct_orders_order_id": {"resource_type": "test", "name": "not_null_fct_orders_order_id"},
+        "test.shop.not_null_fct_orders_order_id": {
+            "resource_type": "test",
+            "name": "not_null_fct_orders_order_id",
+            "package_name": "shop",
+            "original_file_path": "models/schema.yml",
+            "columns": {"order_id": {"name": "order_id"}},
+        },
         "analysis.shop.orders_scratch": {"resource_type": "analysis", "name": "orders_scratch"},
     },
     "sources": {
@@ -69,6 +75,14 @@ MANIFEST = {
     "semantic_models": {"semantic_model.shop.order_facts": {"name": "order_facts", "package_name": "shop"}},
     "metrics": {"metric.shop.revenue": {"name": "revenue", "package_name": "shop", "label": "Revenue"}},
     "saved_queries": {"saved_query.shop.weekly": {"name": "weekly", "package_name": "shop"}},
+    "unit_tests": {
+        "unit_test.shop.fct_orders.test_order_totals": {
+            "name": "test_order_totals",
+            "package_name": "shop",
+            "original_file_path": "models/schema.yml",
+            "depends_on": {"nodes": ["model.shop.fct_orders"]},
+        },
+    },
 }
 
 
@@ -84,6 +98,8 @@ def test_build_index_keeps_searchable_types_only() -> None:
         "model.shop.stg_orders": "model",
         "model.dbt_utils.orders_util": "model",
         "seed.shop.country_codes": "seed",
+        "test.shop.not_null_fct_orders_order_id": "test",
+        "unit_test.shop.fct_orders.test_order_totals": "unit_test",
         "source.shop.raw.orders": "source",
         "exposure.shop.orders_dashboard": "exposure",
         "semantic_model.shop.order_facts": "semantic_model",
@@ -126,10 +142,11 @@ def _projects() -> list[ProjectIndex]:
 def test_search_ranks_exact_then_prefix_then_substring() -> None:
     hits = search_nodes(_projects(), "orders", limit=50)
     names = [h.name for h in hits]
-    # exact source table name first, then prefix (orders_*), then substrings
+    # exact source table name first, then prefix (orders_*), then substrings; tests last
     assert names[0] == "raw.orders"
     assert names.index("orders_dashboard") < names.index("fct_orders")
-    assert set(names) == {"raw.orders", "orders_dashboard", "orders_util", "fct_orders", "stg_orders"}
+    assert names[:-1] == [n for n in names if n != "not_null_fct_orders_order_id"]
+    assert set(names) == {"raw.orders", "orders_dashboard", "orders_util", "fct_orders", "stg_orders", "not_null_fct_orders_order_id"}
 
 
 def test_search_matches_columns_case_insensitively() -> None:
@@ -142,7 +159,7 @@ def test_search_matches_columns_case_insensitively() -> None:
 
 def test_name_match_beats_column_match_and_has_no_column() -> None:
     hits = search_nodes(_projects(), "order_id", limit=50)
-    assert all(h.matched_column is not None for h in hits)
+    assert all(h.matched_column is not None for h in hits if h.resource_type != "test")
     hits = search_nodes(_projects(), "fct_orders", limit=50)
     assert hits[0].name == "fct_orders"
     assert hits[0].matched_column is None
@@ -164,7 +181,7 @@ def test_search_across_projects_and_limit() -> None:
         ),
     ]
     hits = search_nodes(projects, "fct_orders", limit=50)
-    assert {(h.project_id, h.name) for h in hits} == {(1, "fct_orders"), (2, "fct_orders")}
+    assert {(h.project_id, h.name) for h in hits} == {(1, "fct_orders"), (2, "fct_orders"), (1, "not_null_fct_orders_order_id")}
     assert len(search_nodes(projects, "o", limit=3)) == 3
 
 
@@ -261,7 +278,7 @@ def _project_index(nodes: tuple[IndexedNode, ...]) -> list[ProjectIndex]:
 
 def test_search_matches_fuzzily_after_exact_prefix_and_substring() -> None:
     hits = search_nodes(_project_index(build_index(MANIFEST)), "fctord", 10)
-    assert [h.name for h in hits] == ["fct_orders"]
+    assert [h.name for h in hits] == ["fct_orders", "not_null_fct_orders_order_id"]
 
 
 def test_with_undocumented_adds_catalog_columns_then_lineage() -> None:
@@ -305,3 +322,40 @@ async def test_project_search_endpoint(client: AsyncClient, tmp_path: Path, monk
     ids = {p["name"]: p["id"] for p in (await client.post("/api/projects/rescan")).json()}
     body = (await client.get(f"/api/projects/{ids['fresh']}/search", params={"q": "x"})).json()
     assert body["unindexed_project_ids"] == [ids["fresh"]]
+
+
+# ── tests in search ──────────────────────────────────────────────────────────
+
+
+def test_tests_are_indexed_by_name_only() -> None:
+    by_id = {n.unique_id: n for n in build_index(MANIFEST)}
+    data_test = by_id["test.shop.not_null_fct_orders_order_id"]
+    assert data_test.columns == ()
+    assert data_test.original_file_path == "models/schema.yml"
+    assert by_id["unit_test.shop.fct_orders.test_order_totals"].name == "test_order_totals"
+
+
+def test_tests_rank_after_other_nodes_unless_their_name_is_exact() -> None:
+    projects = _project_index(build_index(MANIFEST))
+    names = [h.name for h in search_nodes(projects, "order_id", 10)]
+    # the test's name contains the query, but models and sources matching on a column come first
+    assert names[-1] == "not_null_fct_orders_order_id"
+    assert names.index("fct_orders") < names.index("not_null_fct_orders_order_id")
+    [unit] = search_nodes(projects, "test_order_totals", 10)
+    # unit tests aren't DAG nodes: the hit opens the model it tests
+    assert (unit.resource_type, unit.parent_unique_id) == ("unit_test", "model.shop.fct_orders")
+    [only] = search_nodes(projects, "not_null_fct", 10)
+    assert (only.name, only.resource_type, only.matched_column) == ("not_null_fct_orders_order_id", "test", None)
+
+
+async def test_search_endpoints_return_tests(client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "dbt_projects_path", tmp_path)
+    monkeypatch.setattr(settings, "data_dir", tmp_path / "data")
+    _write_manifest(_make_project(tmp_path, "shop", "shop"), MANIFEST)
+    ids = {p["name"]: p["id"] for p in (await client.get("/api/projects")).json()}
+
+    for url in ("/api/projects/search", f"/api/projects/{ids['shop']}/search"):
+        hits = (await client.get(url, params={"q": "not_null"})).json()["hits"]
+        assert [(h["name"], h["resource_type"], h["parent_unique_id"]) for h in hits] == [
+            ("not_null_fct_orders_order_id", "test", None),
+        ]

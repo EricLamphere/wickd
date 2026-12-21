@@ -40,8 +40,9 @@ section (and the Git page) offers **Diff now**: the models are already built, so
 
 - **Git page → Impact**: the uncommitted changes' latest result, with each model clickable, or a
   **Diff N changed models vs prod** button, so you can check the data before committing.
-- **Side pane** (DAG and Files): any built model shows its latest result and **Diff vs prod** /
-  **Diff again**. **Details** opens the result in the Impact tab.
+- **Side pane** (DAG and Files): any built model has a **Data diff** section, collapsed by default
+  with its latest result in the header; expand it for **Diff vs prod** / **Diff again**. **Details**
+  opens the result in the Impact tab.
 
 A result goes **stale** when the model is rebuilt in dev after the diff, by a run, build, seed,
 snapshot or **Clone from prod**. Its badge is then dashed and marked `· stale`, and the side pane

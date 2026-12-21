@@ -62,3 +62,17 @@ export function catalogNotice(
       + lineageNote,
   };
 }
+
+/**
+ * Projects whose DAG catalog notice was closed with its ×. Kept in memory only, so the notice
+ * comes back in the next session or after the app reloads.
+ */
+const dismissedProjects = new Set<number>();
+
+export function dismissCatalogNotice(projectId: number): void {
+  dismissedProjects.add(projectId);
+}
+
+export function isCatalogNoticeDismissed(projectId: number): boolean {
+  return dismissedProjects.has(projectId);
+}

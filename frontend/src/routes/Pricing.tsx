@@ -42,7 +42,7 @@ const FEATURES: PlanFeature[] = [
   { label: 'Live sync with files on disk', base: true, pro: true },
   { label: 'Automatic updates — one click to update & restart', base: true, pro: true },
   { label: 'Command palette (⌘K) — jump anywhere or run any dbt command', base: true, pro: true },
-  { label: 'Search across projects & per project — models, sources & columns (incl. undocumented)', base: true, pro: true },
+  { label: 'Search across projects & per project — models, sources, tests & columns (incl. undocumented)', base: true, pro: true },
   { label: 'DAG exports — interactive HTML, SVG & PNG', base: true, pro: true },
   { label: 'Model impact analysis — selection, uncommitted & branch changes', base: true, pro: true },
   { label: 'Semantic layer (MetricFlow) — metrics in the DAG, Docs & Impact, validations', base: true, pro: true },

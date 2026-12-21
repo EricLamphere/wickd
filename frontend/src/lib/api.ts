@@ -117,6 +117,8 @@ export interface NodeSearchHit {
   matched_column: string | null;
   /** manifest = documented; catalog / lineage = undocumented (plan 35). Null when the name matched. */
   matched_column_source?: ColumnSource | null;
+  /** unit tests: the model it tests, which the hit opens (unit tests aren't DAG nodes) */
+  parent_unique_id?: string | null;
 }
 
 export interface NodeSearchResult {

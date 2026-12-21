@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
-import { FileText, Loader2 } from 'lucide-react';
+import { FileText, Loader2, X } from 'lucide-react';
 import { api } from '../../../lib/api';
 import { alertError } from '../../../lib/dialogs';
 import { useProjectEvents } from '../../../lib/sse';
-import { catalogNotice } from '../lib/catalogNotice';
+import { catalogNotice, dismissCatalogNotice, isCatalogNoticeDismissed } from '../lib/catalogNotice';
 
 /**
  * DAG pill saying where undocumented columns come from (catalog.json) and how old it is, with a
  * Generate docs button. The DAG refetches its graph on docs_generated (Models.tsx), so new
- * columns appear once docs finish.
+ * columns appear once docs finish. Its × hides it for this project until the app reloads.
  */
 export default function CatalogNotice({ projectId, generatedAt, pro }: {
   projectId: number;
@@ -17,6 +17,7 @@ export default function CatalogNotice({ projectId, generatedAt, pro }: {
 }) {
   const [generating, setGenerating] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [, rerender] = useState(0);
 
   useProjectEvents(projectId, useCallback((event) => {
     if (event.type === 'docs_generating') {
@@ -41,7 +42,11 @@ export default function CatalogNotice({ projectId, generatedAt, pro }: {
   }, [projectId]);
 
   const notice = catalogNotice(generatedAt, { pro });
-  if (!notice) return null;
+  if (!notice || isCatalogNoticeDismissed(projectId)) return null;
+  const dismiss = () => {
+    dismissCatalogNotice(projectId);
+    rerender((n) => n + 1);
+  };
 
   const tone = notice.tone === 'warn' ? 'text-amber-300 border-amber-900/60' : 'text-zinc-400 border-zinc-700';
   return (
@@ -59,6 +64,14 @@ export default function CatalogNotice({ projectId, generatedAt, pro }: {
       >
         {generating && <Loader2 size={10} className="animate-spin" />}
         {generating ? 'Generating docs…' : 'Generate docs'}
+      </button>
+      <button
+        onClick={dismiss}
+        className="-mr-1 p-0.5 rounded-full text-zinc-500 transition-colors hover:bg-zinc-700/80 hover:text-zinc-200"
+        title="Hide until the app reloads"
+        aria-label="Hide catalog notice"
+      >
+        <X size={11} />
       </button>
     </div>
   );

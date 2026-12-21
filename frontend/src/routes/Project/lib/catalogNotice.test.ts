@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogNotice } from './catalogNotice';
+import { catalogNotice, dismissCatalogNotice, isCatalogNoticeDismissed } from './catalogNotice';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
 
@@ -37,5 +37,14 @@ describe('catalogNotice', () => {
     const n = catalogNotice('not a date', { pro: false, now: NOW })!;
     expect(n.tone).toBe('muted');
     expect(n.text).toBe('Undocumented columns from catalog.json');
+  });
+});
+
+describe('catalog notice dismissal', () => {
+  it('is remembered per project until the app reloads', () => {
+    expect(isCatalogNoticeDismissed(901)).toBe(false);
+    dismissCatalogNotice(901);
+    expect(isCatalogNoticeDismissed(901)).toBe(true);
+    expect(isCatalogNoticeDismissed(902)).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FlaskConical } from 'lucide-react';
 import type { ModelNode } from '../../../lib/api';
 import { FileIcon } from '../FileExplorer/FileIcon';
 import { importableModels } from './importModel';
@@ -11,17 +12,19 @@ interface ModelPickerProps {
   onPick: (model: ModelNode) => void;
   onCancel: () => void;
   placeholder?: string;
+  /** Also offer the project's data tests (Import SQL; never for Query a model). */
+  tests?: boolean;
 }
 
-/** Searchable list of the project's models: type to filter, ↑/↓ to move, Enter to pick, Escape to close. */
-export function ModelPicker({ nodes, projectName, onPick, onCancel, placeholder }: ModelPickerProps) {
+/** Searchable list of the project's models (and, with `tests`, data tests): type to filter, ↑/↓ to move, Enter to pick, Escape to close. */
+export function ModelPicker({ nodes, projectName, onPick, onCancel, placeholder, tests = false }: ModelPickerProps) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const matches = useMemo(
-    () => importableModels(nodes, projectName, query).slice(0, MAX_SHOWN),
-    [nodes, projectName, query],
+    () => importableModels(nodes, projectName, query, { tests }).slice(0, MAX_SHOWN),
+    [nodes, projectName, query, tests],
   );
 
   useEffect(() => { inputRef.current?.focus(); }, []);
@@ -59,7 +62,7 @@ export function ModelPicker({ nodes, projectName, onPick, onCancel, placeholder 
       />
       <div ref={listRef} className="flex-1 overflow-y-auto py-1">
         {matches.length === 0 ? (
-          <p className="px-3 py-2 text-xs text-gray-600 italic">No models match.</p>
+          <p className="px-3 py-2 text-xs text-gray-600 italic">{tests ? 'No models or tests match.' : 'No models match.'}</p>
         ) : matches.map((m, i) => (
           <button
             key={m.unique_id}
@@ -69,7 +72,9 @@ export function ModelPicker({ nodes, projectName, onPick, onCancel, placeholder 
             className={`w-full flex items-center gap-2 px-3 py-1 text-left text-xs transition-colors
               ${i === active ? 'bg-brand-900/50 text-brand-200' : 'text-gray-300'}`}
           >
-            <FileIcon name={`${m.name}.sql`} isDir={false} />
+            {m.resource_type === 'test'
+              ? <FlaskConical className="w-3.5 h-3.5 shrink-0 text-gray-500" aria-label="test" />
+              : <FileIcon name={`${m.name}.sql`} isDir={false} />}
             <span className="truncate">{m.name}</span>
             <span className="ml-auto shrink-0 text-[10px] text-gray-600 truncate max-w-[45%]">{m.original_file_path}</span>
           </button>

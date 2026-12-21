@@ -344,6 +344,17 @@ class ShowResponseDto(BaseModel):
     rows: list[list]
 
 
+def compile_select_name(unique_id: str, manifest_name: str | None) -> str:
+    """What `dbt compile --select` takes for a node: its name. A generic test's unique id ends in a
+    hash (test.<package>.<name>.<hash>), so its name is the third part, not the last."""
+    if manifest_name:
+        return manifest_name
+    parts = unique_id.split(".")
+    if parts[0] == "test" and len(parts) >= 4:
+        return parts[2]
+    return parts[-1]
+
+
 @router.get("/{project_id}/models/{unique_id}/compiled")
 async def get_compiled(
     project_id: int,
@@ -355,17 +366,14 @@ async def get_compiled(
     if project is None:
         raise HTTPException(status_code=404, detail="project not found")
 
-    if not force:
-        loop = asyncio.get_event_loop()
-        manifest = await loop.run_in_executor(None, load_manifest, Path(project.path) / "target" / "manifest.json")
-        if manifest is not None:
-            node = next((n for n in manifest.nodes if n.unique_id == unique_id), None)
-            if node and node.compiled_sql:
-                return {"compiled_sql": node.compiled_sql}
+    loop = asyncio.get_event_loop()
+    manifest = await loop.run_in_executor(None, load_manifest, Path(project.path) / "target" / "manifest.json")
+    node = next((n for n in manifest.nodes if n.unique_id == unique_id), None) if manifest else None
+    if not force and node and node.compiled_sql:
+        return {"compiled_sql": node.compiled_sql}
 
-    # Not in manifest, or force-recompile requested — run dbt compile for just this node
-    # unique_id format is "model.project_name.model_name"; --select expects just the name
-    model_name = unique_id.split(".")[-1]
+    # Not compiled yet, or force-recompile requested — run dbt compile for just this node
+    model_name = compile_select_name(unique_id, node.name if node else None)
     from app.api.init import load_project_env
     from app.dbt.venv import venv_dbt
     env = await load_project_env(project_id)

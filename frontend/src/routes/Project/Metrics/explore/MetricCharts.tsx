@@ -20,6 +20,9 @@ import { SummaryWidget } from '../dashboards/widgets/SummaryWidget';
 import { TimeseriesWidget } from '../dashboards/widgets/TimeseriesWidget';
 import { useAddNoteMenu } from '../notes/AddNoteMenu';
 import { addMetricNote } from '../notes/noteEvents';
+import { NotePin } from '../notes/NoteMarkers';
+import { widgetNoteContext } from '../notes/lib/widgetNotes';
+import { useMatchingNotes } from '../notes/useNotes';
 import { BREAKDOWN_TOP_N, pageResult, WIDGET_ROLES, type MetricPeriod, type PageRole } from '../lib/metricPage';
 import { compareLabel, currentLabel, rangeLabel } from '../dashboards/periods';
 import { PeriodControl } from './PeriodControl';
@@ -31,8 +34,8 @@ const CHART_PX = 240;
 const FIELD = 'px-1.5 py-0.5 text-[11px] rounded border border-gray-700 bg-surface-app text-gray-300 outline-none focus:border-brand-600';
 
 /** A chart card; `cardRef` gets its wrapper, which Download PNG draws (the card is its one widget). */
-function Card({ id, title, aside, menu, className = '', cardRef, children }: {
-  id: string; title: React.ReactNode; aside?: React.ReactNode; menu: React.ReactNode; className?: string;
+function Card({ id, title, aside, notes, menu, className = '', cardRef, children }: {
+  id: string; title: React.ReactNode; aside?: React.ReactNode; notes?: React.ReactNode; menu: React.ReactNode; className?: string;
   cardRef: (el: HTMLDivElement | null) => void; children: React.ReactNode;
 }) {
   return (
@@ -40,6 +43,7 @@ function Card({ id, title, aside, menu, className = '', cardRef, children }: {
       <div data-widget-id={id} className="flex flex-col gap-2 h-full min-w-0 p-3 rounded-lg border border-gray-800 bg-surface-panel">
         <div className="flex items-center gap-2 min-h-[22px]">
           <h3 className="flex-1 text-xs font-medium text-gray-300 truncate">{title}</h3>
+          {notes}
           {aside}
           {menu}
         </div>
@@ -47,6 +51,12 @@ function Card({ id, title, aside, menu, className = '', cardRef, children }: {
       </div>
     </div>
   );
+}
+
+/** The header pin for metric notes covering what a card shows, like a dashboard widget's. */
+function CardNotes({ widget, result }: { widget: DashboardWidget; result: WidgetResultDto | null }) {
+  const notes = useMatchingNotes(widgetNoteContext(widget, result));
+  return <NotePin notes={notes} />;
 }
 
 function Message({ tone = 'muted', children }: { tone?: 'muted' | 'error'; children: React.ReactNode }) {
@@ -137,12 +147,14 @@ export function MetricCharts({ projectId, catalog, metric, label, period, onPeri
         </button>
       </div>
       <div className="grid gap-3 lg:grid-cols-3">
-        <Card id="total" cardRef={cardRef('total')} title="Total" menu={menu('total', 'Total', summaryWidget, summary)}>
+        <Card id="total" cardRef={cardRef('total')} title="Total"
+          notes={<CardNotes widget={summaryWidget} result={summary} />} menu={menu('total', 'Total', summaryWidget, summary)}>
           <ChartState loading={loading} running={data.running} error={error} result={summary}>
             {(r) => <SummaryWidget widget={summaryWidget} result={r} labels={labels} format={{}} />}
           </ChartState>
         </Card>
         <Card id="over-time" cardRef={cardRef('over-time')} title="Over time" className="lg:col-span-2"
+          notes={<CardNotes widget={overTimeWidget} result={overTime} />}
           menu={menu('over-time', 'Over time', overTimeWidget, overTime)}>
           <ChartState loading={loading} running={data.running} error={error} result={overTime}>
             {(r) => <TimeseriesWidget result={r} labels={labels} height={CHART_PX} format={{}} widget={overTimeWidget}
@@ -152,6 +164,7 @@ export function MetricCharts({ projectId, catalog, metric, label, period, onPeri
         </Card>
         {dimension && barWidget && (
           <Card id="by-dimension" cardRef={cardRef('by-dimension')} className="lg:col-span-3" title={`Top ${BREAKDOWN_TOP_N} by dimension`}
+            notes={<CardNotes widget={barWidget} result={byDimension} />}
             menu={menu('by-dimension', `Top ${BREAKDOWN_TOP_N} by ${dimension}`, barWidget, byDimension)} aside={
             <select value={dimension} onChange={(e) => setPicked(e.target.value)} aria-label="Break it down by" className={FIELD} data-export-hide="">
               {dimensions.map((d) => <option key={d} value={d}>{d}</option>)}

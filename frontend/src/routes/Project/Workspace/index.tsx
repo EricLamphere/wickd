@@ -117,7 +117,7 @@ export default function WorkspacePage() {
     renameStateRef.current = state;
     setRenameStateValue(state);
   }, []);
-  /** The tree header's Import SQL from model picker. */
+  /** The tree header's Import SQL from model or test picker. */
   const [importOpen, setImportOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [filter, setFilter] = useState('');
@@ -983,7 +983,7 @@ export default function WorkspacePage() {
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); setImportOpen((o) => !o); }}
-              title="Import SQL from model"
+              title="Import SQL from model or test"
               className="p-1 rounded text-gray-500 hover:text-gray-200 hover:bg-surface-elevated transition-colors"
             >
               <FileDown className="w-3.5 h-3.5" />
@@ -994,7 +994,8 @@ export default function WorkspacePage() {
               <ModelPicker
                 nodes={graphData?.nodes ?? []}
                 projectName={graphData?.project_name}
-                placeholder="Import SQL from which model?"
+                placeholder="Import SQL from which model or test?"
+                tests
                 onPick={(m) => { setImportOpen(false); handleFromModel(m, 'copy'); }}
                 onCancel={() => setImportOpen(false)}
               />

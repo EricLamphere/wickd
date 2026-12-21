@@ -26,6 +26,11 @@ describe('nodeSearchUrl', () => {
     expect(nodeSearchUrl(hit)).toBe('/projects/7/models?model=source.shop.raw.orders');
     expect(nodeSearchUrl({ ...hit, unique_id: 'model.a b' }, 'files')).toBe('/projects/7/files?model=model.a%20b');
   });
+
+  it('opens the model a unit test tests (unit tests are not DAG nodes)', () => {
+    const unit = { ...hit, unique_id: 'unit_test.shop.fct.t', resource_type: 'unit_test', parent_unique_id: 'model.shop.fct' };
+    expect(nodeSearchUrl(unit)).toBe('/projects/7/models?model=model.shop.fct');
+  });
 });
 
 describe('nodeSearchSubtitle', () => {

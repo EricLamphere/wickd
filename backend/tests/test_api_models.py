@@ -186,3 +186,68 @@ async def test_graph_carries_selector_fields_and_undocumented_columns(
     assert [(c["name"], c["source"], c["data_type"]) for c in node["columns"]] == [
         ("id", "manifest", ""), ("AMOUNT", "catalog", "NUMBER"),
     ]
+
+
+# ── compiled SQL for a generic test ──────────────────────────────────────────
+
+GENERIC_TEST_ID = "test.test_project.not_null_orders_id.4f1a9c2b7e"
+
+
+class _FakeCompile:
+    """Stands in for `dbt compile`: records its args and writes the test's compiled SQL."""
+
+    def __init__(self, manifest_path: Path) -> None:
+        self.manifest_path = manifest_path
+        self.args: tuple[str, ...] = ()
+        self.returncode = 0
+
+    async def __call__(self, *args: str, **_: object) -> "_FakeCompile":
+        self.args = args
+        data = json.loads(self.manifest_path.read_text())
+        select = args[args.index("--select") + 1]
+        node = data["nodes"][GENERIC_TEST_ID]
+        if select == node["name"]:
+            node["compiled_code"] = "select id from orders where id is null"
+        self.manifest_path.write_text(json.dumps(data))
+        return self
+
+    async def communicate(self) -> tuple[bytes, None]:
+        return b"", None
+
+
+async def test_compiled_generic_test_selects_it_by_name(
+    client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "dbt_projects_path", tmp_path)
+    project_dir, _ = _make_project_with_manifest(tmp_path)
+    project_id = (await client.post("/api/projects/rescan")).json()[0]["id"]
+    manifest_path = project_dir / "target" / "manifest.json"
+    data = json.loads(manifest_path.read_text())
+    data["nodes"][GENERIC_TEST_ID] = {
+        "unique_id": GENERIC_TEST_ID,
+        "name": "not_null_orders_id",
+        "resource_type": "test",
+        "original_file_path": "models/schema.yml",
+        "test_metadata": {"name": "not_null"},
+        "column_name": "id",
+        "attached_node": "model.proj.orders",
+    }
+    manifest_path.write_text(json.dumps(data))
+    fake = _FakeCompile(manifest_path)
+    monkeypatch.setattr("app.api.models.asyncio.create_subprocess_exec", fake)
+
+    resp = await client.get(f"/api/projects/{project_id}/models/{GENERIC_TEST_ID}/compiled")
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"compiled_sql": "select id from orders where id is null"}
+    # the hash at the end of a test's unique id is not something dbt can select
+    assert fake.args[fake.args.index("--select") + 1] == "not_null_orders_id"
+
+
+def test_compile_select_name() -> None:
+    from app.api.models import compile_select_name
+
+    assert compile_select_name(GENERIC_TEST_ID, "not_null_orders_id") == "not_null_orders_id"
+    assert compile_select_name(GENERIC_TEST_ID, None) == "not_null_orders_id"
+    assert compile_select_name("test.p.assert_positive", None) == "assert_positive"
+    assert compile_select_name("model.p.orders", None) == "orders"

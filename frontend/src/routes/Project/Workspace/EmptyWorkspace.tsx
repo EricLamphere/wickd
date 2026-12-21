@@ -15,7 +15,7 @@ interface EmptyWorkspaceProps {
 }
 
 const PICKER_PLACEHOLDER: Record<FromModelMode, string> = {
-  copy: 'Import SQL from which model?',
+  copy: 'Import SQL from which model or test?',
   query: 'Query which model?',
 };
 
@@ -33,13 +33,14 @@ export function EmptyWorkspace({ noFiles, nodes, projectName, onNewFile, onNewFo
           nodes={nodes}
           projectName={projectName}
           placeholder={PICKER_PLACEHOLDER[picking]}
+          tests={picking === 'copy'}
           onPick={(m) => { setPicking(null); onFromModel(m, picking); }}
           onCancel={() => setPicking(null)}
         />
       ) : (
         <div className="grid grid-cols-2 gap-2 w-[28rem] max-w-full">
           <StartButton icon={<FilePlus className="w-4 h-4" />} label="New file" hint="An empty untitled.sql" onClick={onNewFile} />
-          <StartButton icon={<FileDown className="w-4 h-4" />} label="Import SQL from model" hint="Copy a model's SQL into ws_<model>.sql" onClick={() => setPicking('copy')} />
+          <StartButton icon={<FileDown className="w-4 h-4" />} label="Import SQL from model or test" hint="Copy its SQL into ws_<name>.sql" onClick={() => setPicking('copy')} />
           <StartButton icon={<Table2 className="w-4 h-4" />} label="Query a model" hint="select * from {{ ref(…) }} limit 100" onClick={() => setPicking('query')} />
           <StartButton icon={<FolderPlus className="w-4 h-4" />} label="New folder" hint="Group related queries" onClick={onNewFolder} />
         </div>

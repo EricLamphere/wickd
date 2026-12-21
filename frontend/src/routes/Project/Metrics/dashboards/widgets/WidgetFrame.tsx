@@ -4,7 +4,7 @@
 // bottom with its timeseries; right-click a value for its menu (show timeseries, dashboard
 // filter, drill into…, explorer, add note). While a
 // metric is dragged over it, it says whether it can take it. Metric notes covering what it shows
-// get a pin in the header (time series draw them as bands instead); ⋯ → Add note… writes one.
+// get a pin in the header (time series also draw them as bands); ⋯ → Add note… writes one.
 import { Component, useEffect, useRef, useState, type ErrorInfo, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -269,7 +269,7 @@ export function WidgetFrame(props: Props) {
     }),
   };
   const noteCtx = widgetNoteContext(widget, result);
-  const notesHere = useMatchingNotes(noteCtx && widget.type !== 'timeseries' ? noteCtx : null);
+  const notesHere = useMatchingNotes(noteCtx);
   // the widget as it showed (dates pinned), saved with a note written from it (plan 33)
   function savedWidget() {
     return {

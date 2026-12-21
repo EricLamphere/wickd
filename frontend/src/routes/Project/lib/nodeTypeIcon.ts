@@ -5,6 +5,7 @@ export const TYPE_ICON: Record<string, string> = {
   seed: '⊡',
   snapshot: '◈',
   test: '⬤',
+  unit_test: '⬤',
   exposure: '◉',
   semantic_model: '◇',
   metric: '∑',

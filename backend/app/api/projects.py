@@ -190,6 +190,8 @@ class NodeSearchHitOut(BaseModel):
     matched_column: str | None
     # manifest (documented) / catalog or lineage (undocumented); None when the name matched
     matched_column_source: str | None = None
+    # unit tests: the tested model, which the hit opens
+    parent_unique_id: str | None = None
 
 
 class NodeSearchOut(BaseModel):

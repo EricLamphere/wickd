@@ -86,12 +86,14 @@ Click **Compiled SQL** in the tab bar to see the SQL after dbt's Jinja engine ha
 
 Click the **+** icon in the file tree header, or right-click a folder and choose **New File**. Files are always saved with a `.sql` extension — you don't need to type it.
 
-### Start from a model
+### Start from a model or test
 
-With no file open (an empty workspace), the editor area offers **New file**, **Import SQL from model**, **Query a model** and **New folder**. The two model actions open a searchable list of the project's models and snapshots (type to filter, ↑/↓ and **Enter** to pick):
+With no file open (an empty workspace), the editor area offers **New file**, **Import SQL from model or test**, **Query a model** and **New folder**. The two actions open a searchable list of the project's models and snapshots (type to filter, ↑/↓ and **Enter** to pick); **Import SQL** lists the project's data tests too:
 
-- **Import SQL from model** copies the model's SQL into a new file named after the model with a `ws_` prefix (`ws_customers.sql`, then `ws_customers 2.sql`, …). The same picker is on the file tree header's import icon.
+- **Import SQL from model or test** copies its SQL into a new file named with a `ws_` prefix (`ws_customers.sql`, then `ws_customers 2.sql`, …). A singular test's SQL comes from its file; a generic test (defined in schema YAML) is copied as its compiled SQL. The same picker is on the file tree header's import icon.
 - **Query a model** creates `untitled.sql` (or `untitled 2.sql`, …) holding `select * from {{ ref('<model>') }} limit 100`.
+
+The DAG and Files side pane's **Open in SQL Workspace** button does the same for the selected model, snapshot or data test: it copies its SQL into a new `ws_<name>.sql` at the top of the workspace and opens it there. The original file is never changed.
 
 ### Create a folder
 

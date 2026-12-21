@@ -7,10 +7,14 @@ export function isNodeQuery(query: string): boolean {
   return query.trim().length >= MIN_NODE_QUERY_LENGTH;
 }
 
-/** Where a search hit opens: the DAG (selected) by default, or the node's file in Files. */
+/**
+ * Where a search hit opens: the DAG (selected) by default, or the node's file in Files. A unit
+ * test opens the model it tests, where the side pane lists it.
+ */
 export function nodeSearchUrl(hit: NodeSearchHit, target: 'dag' | 'files' = 'dag'): string {
   const page = target === 'dag' ? 'models' : 'files';
-  return `/projects/${hit.project_id}/${page}?model=${encodeURIComponent(hit.unique_id)}`;
+  const uid = hit.parent_unique_id ?? hit.unique_id;
+  return `/projects/${hit.project_id}/${page}?model=${encodeURIComponent(uid)}`;
 }
 
 /** True when the hit matched a column that isn't in the schema YAML. */

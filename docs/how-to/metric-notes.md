@@ -67,9 +67,10 @@ back and forward move along them too.
 
 - **Time series** (dashboard widgets, metric pages, the query view, monitor charts): a shaded band
   over the note's periods with a pin on top; a single period is a dashed line. A one-day note on
-  a weekly chart covers that week.
-- **Summary, Top N, table and bar widgets**: a pin with a count in the header when a note covers
-  the widget's current period. Bar charts also mark the bar a note's dimension value is about.
+  a weekly chart covers that week. Dashboard widgets and metric page cards also get a pin with a
+  count in their header, like the other widgets.
+- **Summary, Top N, table and bar widgets** (and a metric page's Total and Top N cards): a pin with
+  a count in the header when a note covers the widget's current period. Bar charts also mark the bar a note's dimension value is about.
 - **Monitors** (Pro): a pin on the card when a note covers its latest flagged period, and
   "Explained by a note" on flagged periods in the detail.
 

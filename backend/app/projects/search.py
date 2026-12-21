@@ -16,11 +16,15 @@ from pathlib import Path
 from threading import Lock
 
 from app.logging_setup import get_logger
-from app.projects.fuzzy import COLUMN_OFFSET, match_tier
+from app.projects.fuzzy import COLUMN_OFFSET, EXACT, match_tier
 
 log = get_logger(__name__)
 
-SEARCHABLE_NODE_TYPES = frozenset({"model", "seed", "snapshot"})
+SEARCHABLE_NODE_TYPES = frozenset({"model", "seed", "snapshot", "test"})
+# Data and unit tests match on their name only, and rank after every other node unless the name
+# is an exact match: their names repeat column names (not_null_orders_customer_id), so a column
+# search would otherwise list a page of tests before the models that have the column.
+TEST_TYPES = frozenset({"test", "unit_test"})
 MAX_DESCRIPTION = 160
 
 MANIFEST = "manifest"
@@ -59,6 +63,14 @@ class SearchHit:
     matched_column: str | None  # None when the node's name matched
     # where the matched column comes from: manifest (documented), catalog or lineage (undocumented)
     matched_column_source: str | None = None
+    # unit tests: the model it tests, which the hit opens (unit tests aren't DAG nodes)
+    parent_unique_id: str | None = None
+
+
+def _parent_of(node: IndexedNode) -> str | None:
+    if node.resource_type != "unit_test":
+        return None
+    return next((uid for uid in node.depends_on if uid.startswith(("model.", "snapshot."))), None)
 
 
 def _str_or_none(value: object) -> str | None:
@@ -93,7 +105,7 @@ def _indexed(unique_id: str, raw: dict, resource_type: str) -> IndexedNode | Non
         package_name=_str_or_none(raw.get("package_name")),
         original_file_path=_str_or_none(raw.get("original_file_path")),
         description=description,
-        columns=_column_names(raw),
+        columns=() if resource_type in TEST_TYPES else _column_names(raw),
         depends_on=_depends_on(raw),
     )
 
@@ -104,7 +116,7 @@ def _section(data: dict, key: str) -> dict:
 
 
 def build_index(data: dict) -> tuple[IndexedNode, ...]:
-    """The searchable nodes of a parsed manifest.json. Tests and analyses are left out."""
+    """The searchable nodes of a parsed manifest.json. Analyses and operations are left out."""
     entries: list[IndexedNode] = []
     for unique_id, raw in _section(data, "nodes").items():
         if isinstance(raw, dict) and raw.get("resource_type") in SEARCHABLE_NODE_TYPES:
@@ -117,6 +129,7 @@ def build_index(data: dict) -> tuple[IndexedNode, ...]:
         ("semantic_models", "semantic_model"),
         ("metrics", "metric"),
         ("saved_queries", "saved_query"),
+        ("unit_tests", "unit_test"),
     )
     for key, resource_type in sections:
         for unique_id, raw in _section(data, key).items():
@@ -203,8 +216,9 @@ def _score(node: IndexedNode, q: str) -> tuple[int, str | None, str | None] | No
 
 
 def search_nodes(projects: list[ProjectIndex], query: str, limit: int) -> list[SearchHit]:
-    """Best matches first: exact > prefix > substring > fuzzy, names before columns, then the
-    project's own nodes before installed packages', then shorter names."""
+    """Best matches first: exact > prefix > substring > fuzzy, names before columns, tests after
+    everything else (unless named exactly), then the project's own nodes before installed
+    packages', then shorter names."""
     q = query.strip().lower()
     if not q:
         return []
@@ -216,7 +230,8 @@ def search_nodes(projects: list[ProjectIndex], query: str, limit: int) -> list[S
                 continue
             score, column, column_source = scored
             is_package = node.package_name is not None and node.package_name != project.project_name
-            sort_key = (score, is_package, len(node.name), node.name.lower(), project.project_name.lower())
+            demoted = node.resource_type in TEST_TYPES and score != EXACT
+            sort_key = (demoted, score, is_package, len(node.name), node.name.lower(), project.project_name.lower())
             ranked.append((sort_key, SearchHit(
                 project_id=project.project_id,
                 project_name=project.project_name,
@@ -227,6 +242,7 @@ def search_nodes(projects: list[ProjectIndex], query: str, limit: int) -> list[S
                 description=node.description,
                 matched_column=column,
                 matched_column_source=column_source,
+                parent_unique_id=_parent_of(node),
             )))
     ranked.sort(key=lambda pair: pair[0])
     return [hit for _, hit in ranked[:limit]]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelNode } from '../../../lib/api';
-import { importableModels, importedFileBase, renameSelectionEnd, uniqueSqlName } from './importModel';
+import { canOpenInWorkspace, importableModels, importedFileBase, renameSelectionEnd, sqlFromFile, uniqueSqlName } from './importModel';
 
 const node = (over: Partial<ModelNode>): ModelNode => ({
   unique_id: `model.p.${over.name}`,
@@ -63,5 +63,46 @@ describe('renameSelectionEnd', () => {
     expect(renameSelectionEnd('.env', false)).toBe(4);
     expect(renameSelectionEnd('README', false)).toBe(6);
     expect(renameSelectionEnd('v1.2', true)).toBe(4);
+  });
+});
+
+describe('importableModels with tests', () => {
+  const nodes = [
+    node({ name: 'orders' }),
+    node({ name: 'assert_positive', resource_type: 'test', original_file_path: 'tests/assert_positive.sql' }),
+    node({ name: 'not_null_orders_id', resource_type: 'test', original_file_path: 'models/schema.yml' }),
+    node({ name: 'unit_orders', resource_type: 'unit_test', original_file_path: 'models/schema.yml' }),
+  ];
+
+  it('leaves tests out unless asked', () => {
+    expect(importableModels(nodes, 'p', '').map((n) => n.name)).toEqual(['orders']);
+  });
+
+  it('offers singular and generic data tests (not unit tests) when asked', () => {
+    expect(importableModels(nodes, 'p', '', { tests: true }).map((n) => n.name))
+      .toEqual(['assert_positive', 'not_null_orders_id', 'orders']);
+  });
+});
+
+describe('sqlFromFile', () => {
+  it('reads models and singular tests from their .sql file, generic tests from compiled SQL', () => {
+    expect(sqlFromFile(node({ name: 'orders' }))).toBe(true);
+    expect(sqlFromFile(node({ name: 't', resource_type: 'test', original_file_path: 'tests/t.sql' }))).toBe(true);
+    expect(sqlFromFile(node({ name: 'g', resource_type: 'test', original_file_path: 'models/schema.yml' }))).toBe(false);
+  });
+});
+
+describe('canOpenInWorkspace', () => {
+  it('is offered for models, snapshots and data tests', () => {
+    expect(canOpenInWorkspace(node({ name: 'orders' }))).toBe(true);
+    expect(canOpenInWorkspace(node({ name: 's', resource_type: 'snapshot', original_file_path: 'snapshots/s.sql' }))).toBe(true);
+    expect(canOpenInWorkspace(node({ name: 'g', resource_type: 'test', original_file_path: 'models/schema.yml' }))).toBe(true);
+  });
+
+  it('is not offered for seeds, sources, unit tests or nodes without a file', () => {
+    expect(canOpenInWorkspace(node({ name: 'x', resource_type: 'seed', original_file_path: 'seeds/x.csv' }))).toBe(false);
+    expect(canOpenInWorkspace(node({ name: 'x', resource_type: 'source' }))).toBe(false);
+    expect(canOpenInWorkspace(node({ name: 'x', resource_type: 'unit_test', original_file_path: 'models/a.yml' }))).toBe(false);
+    expect(canOpenInWorkspace(node({ name: 'x', original_file_path: null }))).toBe(false);
   });
 });

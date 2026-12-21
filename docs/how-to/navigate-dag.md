@@ -25,7 +25,7 @@ Click any node to open the **SidePane** on the right. The SidePane shows:
 - Tags and description (from schema.yml)
 - Current run status and last message
 - Run controls (3×3 grid of run/build/test × upstream/only/downstream)
-- Action buttons: Edit in Files, Open in DAG, View Docs, Generate docs YAML, Rename model… (Pro, see [Refactor models and columns](refactor.md)), Delete
+- Action buttons: Edit in Files, Open in DAG, View Docs, Open in SQL Workspace (a copy of a model's, snapshot's or data test's SQL; see [Use the SQL Workspace](use-sql-workspace.md)), Generate docs YAML, Rename model… (Pro, see [Refactor models and columns](refactor.md)), Delete
 
 A failed or warning test also gets a **Failed Rows** tab, which runs `dbt show` on the test to list the rows that broke it. Cmd/ctrl-click several nodes and, when more than one of them is a failed test, the multi-selection panel gets a **Failed Rows** tab too: pick a test by name from its dropdown to switch between their rows. Every results table (failed rows, data preview, profile, …) has **Copy** and **CSV** above it; **CSV** saves the rows shown to a folder you choose.
 
@@ -93,7 +93,7 @@ A selector dbt would reject (an unknown method, a bad `version:` value, …) get
 
 The search bar finds nodes by name or by column name, fuzzily: `stgord` finds `stg_orders`, and `custid` finds `customer_id`. Space-separated words must all match. The DAG shows only the matching nodes (within the selector's result, if there is one), and a node that matched by a column opens its column list with the matching columns highlighted. The count at the right of the bar says how many nodes matched.
 
-Columns include **undocumented** ones: columns in the warehouse that aren't in your schema YAML, read from `catalog.json` (written by **Generate docs** or `dbt docs generate`). With Pro, a model the catalog doesn't know yet gets its columns from column lineage (its compiled SQL) instead, so you don't need to generate docs first. Undocumented columns appear in every node's column list after the documented ones, in gray italics and labelled `undoc.` (hover for where they came from), and they count toward test coverage. A pill at the bottom of the DAG says how old `catalog.json` is (amber once it's over a week old, or when there isn't one) with a **Generate docs** button: columns added since the last docs generate don't show until you run it (or the init pipeline's `dbt docs generate` step). The DAG updates by itself when docs finish.
+Columns include **undocumented** ones: columns in the warehouse that aren't in your schema YAML, read from `catalog.json` (written by **Generate docs** or `dbt docs generate`). With Pro, a model the catalog doesn't know yet gets its columns from column lineage (its compiled SQL) instead, so you don't need to generate docs first. Undocumented columns appear in every node's column list after the documented ones, in gray italics and labelled `undoc.` (hover for where they came from), and they count toward test coverage. A pill at the bottom of the DAG says how old `catalog.json` is (amber once it's over a week old, or when there isn't one) with a **Generate docs** button (its **×** hides it for that project until the app reloads): columns added since the last docs generate don't show until you run it (or the init pipeline's `dbt docs generate` step). The DAG updates by itself when docs finish.
 
 ### Filters menu
 
@@ -219,7 +219,7 @@ If the base can't be compiled (some adapters need a warehouse connection to comp
 
 ### Data diff (Pro)
 
-Turn on **Data diff** in the toolbar (Uncommitted / Branch): its section above the table (collapsible, like Contracts) builds the changed models in dev and compares their rows with prod (`DIFF_BASE_TARGET`), then sums up how each came out. A **Data** column shows each model's result (`+12 −3 ~140 rows`, `no changes`, …); click it for counts, changed columns, schema differences and sample rows. The side pane's **Data diff** card diffs the selected model on its own. See [Diff data between dev and prod](diff-data.md).
+Turn on **Data diff** in the toolbar (Uncommitted / Branch): its section above the table (collapsible, like Contracts) builds the changed models in dev and compares their rows with prod (`DIFF_BASE_TARGET`), then sums up how each came out. A **Data** column shows each model's result (`+12 −3 ~140 rows`, `no changes`, …); click it for counts, changed columns, schema differences and sample rows. The side pane's **Data diff** section (collapsed by default) diffs the selected model on its own. See [Diff data between dev and prod](diff-data.md).
 
 In the git modes the first group is **Changed**, and each node shows why it counts: `edited`, `new file`, the schema YAML that documents it, or `via macro <name>` when you changed a macro it calls (directly or through another macro). A notice above the list says what was compared. It also warns when `dbt_project.yml`, `packages.yml` or similar project-wide files changed, and lists changed files the manifest doesn't know yet (new files appear after **Refresh DAG**). Editing a schema YAML marks every model it documents as changed, even if you only touched one of them. Exposures are listed but left out of **Build impacted**.
 

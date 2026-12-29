@@ -3,7 +3,7 @@ import Editor, { type Monaco } from '@monaco-editor/react';
 import type * as MonacoEditor from 'monaco-editor';
 import { RotateCw, WrapText, Save, Trash2 } from 'lucide-react';
 import { format as sqlFormat } from 'sql-formatter';
-import { api, type FileContentDto, type GraphDto, type ModelNode } from '../../../../lib/api';
+import { api, type FileContentDto, type GraphDto, type MacroIndexDto, type ModelNode } from '../../../../lib/api';
 import { readStored, writeStored } from '../../../../lib/stickyTab';
 import { editorViewKey, rememberEditorView } from '../../../../lib/editorViewState';
 import { useTheme } from '../../../../lib/useTheme';
@@ -12,6 +12,7 @@ import { registerMetricNoteAction } from './metricNoteAction';
 import { registerUnitTestAction } from './unitTestAction';
 import { findTestLineInYaml, findYamlTargetRange, type YamlTarget } from './yamlTarget';
 import { flashRange } from './flashRange';
+import { findMacroCalls } from './macroLinks';
 import { sqlCompletionContext } from '../../lib/sqlCompletionContext';
 
 type ViewTab = 'code' | 'compiled';
@@ -33,6 +34,10 @@ interface ViewPaneProps {
   graph: GraphDto | null;
   /** called when a ref/source link is cmd+clicked */
   onNavigateToFile: (path: string) => void;
+  /** where each macro is defined, for cmd+click on macro calls */
+  macroIndex?: MacroIndexDto | null;
+  /** called when a macro call is cmd+clicked: its file, and the macro to scroll to */
+  onNavigateToMacro?: (path: string, macro: string) => void;
   /** YAML deep link (test, unit test, metric, source, column…): scrolled to and briefly highlighted */
   yamlTarget?: YamlTarget | null;
   /** YAML: called when the cursor moves into a test block; null if not in a test */
@@ -71,7 +76,7 @@ function formatSql(sql: string): string {
 export function ViewPane({
   projectId, openFile, edited, onEdit, onSave, onDelete,
   saving, saveStatus, saveError, isDirty, modelUid, graph, onNavigateToFile,
-  yamlTarget, onTestSelected,
+  macroIndex = null, onNavigateToMacro, yamlTarget, onTestSelected,
 }: ViewPaneProps) {
   const theme = useTheme();
   const monacoTheme = theme === 'light' ? 'vs-light' : 'vs-dark';
@@ -81,6 +86,10 @@ export function ViewPane({
 
   const onNavigateToFileRef = useRef(onNavigateToFile);
   useEffect(() => { onNavigateToFileRef.current = onNavigateToFile; }, [onNavigateToFile]);
+  const macroIndexRef = useRef(macroIndex);
+  useEffect(() => { macroIndexRef.current = macroIndex; }, [macroIndex]);
+  const onNavigateToMacroRef = useRef(onNavigateToMacro);
+  useEffect(() => { onNavigateToMacroRef.current = onNavigateToMacro; }, [onNavigateToMacro]);
 
   const onTestSelectedRef = useRef(onTestSelected);
   useEffect(() => { onTestSelectedRef.current = onTestSelected; }, [onTestSelected]);
@@ -566,9 +575,10 @@ export function ViewPane({
                 },
               });
 
-              // Compute spans for all ref/source calls in the current model text
-              function computeRefSpans(text: string): Array<{ filePath: string; startOffset: number; endOffset: number }> {
-                const spans: Array<{ filePath: string; startOffset: number; endOffset: number }> = [];
+              // Compute spans for all ref/source calls (and, in SQL, macro calls) in the current text
+              type LinkSpan = { filePath: string; startOffset: number; endOffset: number; macro?: string };
+              function computeRefSpans(text: string): LinkSpan[] {
+                const spans: LinkSpan[] = [];
                 const refRe = /ref\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
                 let m: RegExpExecArray | null;
                 while ((m = refRe.exec(text)) !== null) {
@@ -584,6 +594,11 @@ export function ViewPane({
                   );
                   if (node?.original_file_path) {
                     spans.push({ filePath: node.original_file_path, startOffset: m.index, endOffset: m.index + m[0].length });
+                  }
+                }
+                if (isSqlFile(openFile.path)) {
+                  for (const call of findMacroCalls(text, macroIndexRef.current)) {
+                    spans.push({ filePath: call.path, startOffset: call.startOffset, endOffset: call.endOffset, macro: call.name });
                   }
                 }
                 return spans;
@@ -640,7 +655,8 @@ export function ViewPane({
                 const hit = spans.find((s) => clickOffset >= s.startOffset && clickOffset <= s.endOffset);
                 if (hit) {
                   e.event.preventDefault();
-                  onNavigateToFileRef.current(hit.filePath);
+                  if (hit.macro && onNavigateToMacroRef.current) onNavigateToMacroRef.current(hit.filePath, hit.macro);
+                  else if (!hit.macro) onNavigateToFileRef.current(hit.filePath);
                 }
               });
 

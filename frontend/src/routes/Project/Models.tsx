@@ -19,6 +19,7 @@ import '@xyflow/react/dist/style.css';
 import { api, ApiError, isProFeatureRequiredError, type ModelNode, type GraphDto } from '../../lib/api';
 import { useProjectEvents } from '../../lib/sse';
 import ModelNodeComponent from './components/ModelNode';
+import { FocusOnNode, type FocusRequest } from './components/FocusOnNode';
 import NewModelModal from './components/NewModelModal';
 import NavRail from './components/NavRail';
 import { SidePane, type PreviewCache, type FailedRowsCache } from './components/SidePane';
@@ -27,9 +28,8 @@ import { UpgradeModal } from './components/UpgradeModal';
 import { ExportDagModal } from './components/DagExport/ExportDagModal';
 import { buildScene } from './lib/dagExport/scene';
 import { computeLayout, NODE_HEIGHT } from './lib/layout';
-import { type FilterState, defaultFilter, serializeFilter, deserializeFilter } from './lib/dagFilter';
+import { type FilterState, defaultFilter, serializeFilter, deserializeFilter, filterShowingType } from './lib/dagFilter';
 import { useDagSelection } from './lib/useDagSelection';
-import { isSemanticType } from './lib/semantic';
 import { ColumnLineageContext, type ColumnLineageContextValue } from './lib/columnLineageContext';
 import { isLineageScanning, lineageAction, lineageScanError } from './lib/columnLineageState';
 import { buildCoverageMap, getModelCoverageStats } from './lib/testCoverage';
@@ -179,7 +179,11 @@ export default function ModelsPage() {
   // available on the first render even when the cached graph object reference
   // hasn't changed.
   const modelParam = searchParams.get('model');
+  // The last ?model= this page wrote itself (a click), so a change from elsewhere (search, a
+  // link, back/forward) can be told apart and centered on
+  const ownModelParamRef = useRef<string | null>(null);
   const setModelParam = useCallback((uid: string | null, replace = false) => {
+    ownModelParamRef.current = uid;
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (uid) next.set('model', uid);
@@ -187,6 +191,11 @@ export default function ModelsPage() {
       return next;
     }, { replace });
   }, [setSearchParams]);
+  // Arriving at a node (?model= from search, Docs, a link) centers and zooms on it
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(
+    () => (modelParam ? { uid: modelParam, seq: 0 } : null),
+  );
+  const clearFocusRequest = useCallback(() => setFocusRequest(null), []);
   const [selectedModel, setSelectedModel] = useState<ModelNode | null>(() => {
     const cachedGraph = qc.getQueryData<GraphDto>(['models', id]);
     if (!cachedGraph) return null;
@@ -211,11 +220,14 @@ export default function ModelsPage() {
     if (modelParam) {
       const node = graph.nodes.find((n) => n.unique_id === modelParam);
       if (node) setSelectedModel(node);
-      // Semantic nodes are hidden by the default Type filter; arriving at one (e.g. from
-      // Docs or search) shows the semantic layer so the selected node is on screen
-      if (node && changed && isSemanticType(node.resource_type)
-          && filter.resourceTypes.size > 0 && !filter.resourceTypes.has(node.resource_type)) {
-        handleFilterChange({ ...filter, resourceTypes: new Set([...filter.resourceTypes, 'semantic_model', 'metric', node.resource_type]) });
+      if (node && changed) {
+        // The Type filter may hide it (tests, sources, the semantic layer): arriving at one
+        // (e.g. from Docs or search) shows its type so the selected node is on screen
+        const shown = filterShowingType(filter, node.resource_type);
+        if (shown) handleFilterChange(shown);
+        if (!firstRun && modelParam !== ownModelParamRef.current) {
+          setFocusRequest((prev) => ({ uid: modelParam, seq: (prev?.seq ?? 0) + 1 }));
+        }
       }
       return;
     }
@@ -567,6 +579,7 @@ export default function ModelsPage() {
       if (!model) return;
       setActiveColumnSels(new Set());
       try { sessionStorage.setItem(columnSelsKey, '[]'); } catch {}
+      setFocusRequest(null);
       // A modifier-click is multi-select: React Flow toggles the node and onSelectionChange
       // follows. Leave history and selectedModel alone, except when it just deselected the
       // last node (onSelectionChange ignores empty selections).
@@ -599,6 +612,7 @@ export default function ModelsPage() {
   }, [selectedModelKey]);
 
   function clearSelection() {
+    setFocusRequest(null);
     setSelectedModel(null);
     setModelParam(null, true);
     setSelectedModels([]);
@@ -676,7 +690,7 @@ export default function ModelsPage() {
           <DagFilterBar
             graph={graph ?? null}
             filter={filter}
-            onChange={handleFilterChange}
+            onChange={(f) => { setFocusRequest(null); handleFilterChange(f); }}
             nodeCount={filteredGraph?.nodes.length ?? 0}
             run={dagSelection.run}
             dbt={dagSelection.dbt}
@@ -743,6 +757,7 @@ export default function ModelsPage() {
               minZoom={0.1}
             >
               <FitViewOnFirstLoad trigger={layoutNodes} />
+              <FocusOnNode request={focusRequest} nodes={nodes} onDone={clearFocusRequest} />
               <Panel position="top-center">
                 <div className="flex items-center gap-2">
                   {hasDragged && (

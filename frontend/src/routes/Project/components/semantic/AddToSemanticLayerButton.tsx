@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import { Boxes } from 'lucide-react';
 import type { GraphDto, ModelNode } from '../../../../lib/api';
-import { ProFeatureButton } from '../../../../components/ProFeatureButton';
 import { useProEntitled } from '../../RunHistory/usePerformance';
 import { semanticModelOf } from '../../lib/semantic';
 import { openWicky } from '../../lib/wickyEvents';
 import { UpgradeModal } from '../UpgradeModal';
+import { PANE_ACTION_ICON, PaneAction } from '../SidePane/paneActions';
 
 export const SEMANTIC_DRAFT_FEATURE = 'Semantic layer drafts';
 const LABEL = 'Add to semantic layer';
@@ -25,17 +25,13 @@ export function AddToSemanticLayerButton({ model, graph }: { model: ModelNode; g
   if (loading || model.resource_type !== 'model' || semanticModelOf(graph, model)) return null;
   return (
     <>
-      {entitled ? (
-        <button
-          onClick={() => startSemanticDraft(model.unique_id)}
-          title={TITLE}
-          className="flex items-center justify-center gap-2 w-full py-2 text-sm rounded bg-surface-elevated hover:bg-gray-700 text-gray-300 border border-gray-700 transition-colors"
-        >
-          <Boxes className="w-4 h-4" />{LABEL}
-        </button>
-      ) : (
-        <ProFeatureButton onClick={() => setUpgradeOpen(true)} title={`${LABEL} (wickd Pro)`}>{LABEL}</ProFeatureButton>
-      )}
+      <PaneAction
+        icon={<Boxes className={PANE_ACTION_ICON} />}
+        label={LABEL}
+        onClick={entitled ? () => startSemanticDraft(model.unique_id) : () => setUpgradeOpen(true)}
+        title={entitled ? TITLE : `${LABEL} (wickd Pro)`}
+        tone={entitled ? 'default' : 'pro'}
+      />
       {upgradeOpen && <UpgradeModal feature={SEMANTIC_DRAFT_FEATURE} onClose={() => setUpgradeOpen(false)} />}
     </>
   );

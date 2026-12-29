@@ -40,6 +40,7 @@ from app.api import init as init_api
 from app.api import init_script_test as init_script_test_api
 from app.api import license as license_api
 from app.api import logs as logs_api
+from app.api import macros as macros_api
 from app.api import metric_monitors as metric_monitors_api
 from app.api import metric_notes as metric_notes_api
 from app.api import metric_queries as metric_queries_api
@@ -201,6 +202,7 @@ app.include_router(terminal_api.router)
 app.include_router(git_api.router)
 app.include_router(workspace_api.router)
 app.include_router(docs_pages_api.router)
+app.include_router(macros_api.router)
 app.include_router(packages_api.router)
 app.include_router(packages_api.hub_router)
 

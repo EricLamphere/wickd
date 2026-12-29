@@ -815,6 +815,19 @@ export interface DocsMacroDto {
   tags: string[];
 }
 
+/** A macro's file inside the project (packages included), for ⌘-click on macro calls in Files. */
+export interface MacroLocationDto {
+  unique_id: string;
+  name: string;
+  package_name: string;
+  path: string;
+}
+
+export interface MacroIndexDto {
+  root_package: string | null;
+  macros: MacroLocationDto[];
+}
+
 export interface DocsDataDto {
   nodes: DocsNodeDto[];
   macros: DocsMacroDto[];
@@ -1107,6 +1120,8 @@ export const api = {
   },
   models: {
     graph: (projectId: number) => get<GraphDto>(`/projects/${projectId}/models`),
+    /** Where each macro is defined in the project (dbt's own and adapter macros left out). */
+    macros: (projectId: number) => get<MacroIndexDto>(`/projects/${projectId}/macros`),
     /** `dbt ls` for DAG selectors only dbt can evaluate (state:, result:, source_status:); plan 35. */
     dbtSelect: (projectId: number, args: string[]) =>
       post<{ unique_ids: string[]; elapsed_ms: number }>(`/projects/${projectId}/dag/dbt-select`, { args }),

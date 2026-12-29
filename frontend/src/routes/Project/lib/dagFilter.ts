@@ -1,6 +1,7 @@
 import type { ModelNode, GraphDto } from '../../../lib/api';
 import { evaluateSelector, type SelectResult, type SelectionGraph } from './dbtSelect';
 import { searchGraph, type SearchMatch } from './dagSearch';
+import { isSemanticType } from './semantic';
 
 export interface FilterState {
   /** dbt selector syntax, exactly as `dbt ls` reads it (plan 35). */
@@ -100,6 +101,17 @@ export function getAvailableFilters(graph: GraphDto): AvailableFilters {
     tags: [...tags].sort(),
     statuses: [...statuses].sort(),
   };
+}
+
+/**
+ * The filter with `resourceType` added to a Type filter that hides it, so a node opened from
+ * elsewhere (search, Docs, a link) is on screen; a semantic node shows the whole semantic
+ * layer. Null when that type already shows (it's selected, or no type is).
+ */
+export function filterShowingType(filter: FilterState, resourceType: string): FilterState | null {
+  if (filter.resourceTypes.size === 0 || filter.resourceTypes.has(resourceType)) return null;
+  const added = isSemanticType(resourceType) ? ['semantic_model', 'metric', resourceType] : [resourceType];
+  return { ...filter, resourceTypes: new Set([...filter.resourceTypes, ...added]) };
 }
 
 /** How many of `selected` are among `options` (a default can select a type the project doesn't have). */

@@ -25,7 +25,7 @@ Click any node to open the **SidePane** on the right. The SidePane shows:
 - Tags and description (from schema.yml)
 - Current run status and last message
 - Run controls (3×3 grid of run/build/test × upstream/only/downstream)
-- Action buttons: Edit in Files, Open in DAG, View Docs, Open in SQL Workspace (a copy of a model's, snapshot's or data test's SQL; see [Use the SQL Workspace](use-sql-workspace.md)), Generate docs YAML, Rename model… (Pro, see [Refactor models and columns](refactor.md)), Delete
+- A toolbar stuck to the top of the pane. On the left, **Open in** **Files** (or **DAG** on the Files page), **Docs** and **Workspace** (a copy of a model's, snapshot's or data test's SQL in the SQL Workspace; see [Use the SQL Workspace](use-sql-workspace.md)). On the right, the actions that change files, shown as icons whose name slides open when you hover or tab to them: **Generate docs YAML**, **Inherit descriptions** (Pro), **Add to semantic layer** (Pro), **Clone from prod**, **Rename** (Pro, see [Refactor models and columns](refactor.md)) and **Delete**. Only the ones the node offers are shown. The Open in buttons fill the room up to the first icon and give some of it back while a name is open, down to their icons. When the pane is too narrow for that, they move to a row of their own with their labels (wrapping onto more lines if needed) and the icons go on the row below
 
 A failed or warning test also gets a **Failed Rows** tab, which runs `dbt show` on the test to list the rows that broke it. Cmd/ctrl-click several nodes and, when more than one of them is a failed test, the multi-selection panel gets a **Failed Rows** tab too: pick a test by name from its dropdown to switch between their rows. Every results table (failed rows, data preview, profile, …) has **Copy** and **CSV** above it; **CSV** saves the rows shown to a folder you choose.
 
@@ -47,7 +47,7 @@ You can link directly to a model in the DAG using the `?model=<unique_id>` query
 http://localhost:5173/projects/1/models?model=model.my_project.my_model
 ```
 
-The model will be pre-selected and the SidePane will open automatically.
+The model will be pre-selected, highlighted, and centered and zoomed in on, and the SidePane will open automatically. Search results (the project home page's search, the home page's ⌘K) open this way. If the Type filter hides the node (a test, a source, the semantic layer), its type is added to the filter so the node is on screen. Clicking nodes inside the DAG, and back/forward between them, never moves the view.
 
 The URL tracks the selected node as you click around, so the header's back/forward arrows (⌘[ / ⌘] or ⌘← / ⌘→) step through the nodes you've selected.
 
@@ -227,6 +227,6 @@ In the git modes the first group is **Changed**, and each node shows why it coun
 
 With a model selected, the SidePane is persistent — it stays open as you click different nodes. Resize it by dragging the left edge. Collapse it by clicking the collapse arrow.
 
-The **Edit in Files** button navigates to the File Explorer with the model's `.sql` file open. The **View Docs** button opens the native docs browser for that model.
+The toolbar's **Files** button navigates to the File Explorer with the model's `.sql` file open. The **Docs** button opens the native docs browser for that model.
 
 **Wicky** (Pro), the AI panel on the far right (⌘I), uses the selected node as context: it documents the node and answers questions about it. See [Use the AI assistant](use-ai.md).

@@ -332,7 +332,7 @@ useInitSessionEvents(sessionId, onEvent, useCallback(() => { /* on close */ }, [
   - Metadata: name, type, materialization, schema, database, file path, dependencies, tags, description, current status
   - Run controls: 3×3 grid (run/build/test × upstream/downstream/all) for models; single test button for tests
   - Test failures: rows of failing test metadata (when applicable)
-  - Action buttons: Edit in Files / Open in DAG, View Docs, Delete model
+  - Actions (`SidePane/NodeActions.tsx`): one sticky toolbar — "Open in" Files / DAG · Docs · Workspace on the left; the actions that change files on the right as icons whose label slides open on hover (Generate docs YAML, Inherit descriptions, Add to semantic layer, Clone from prod, Rename, Delete); the links stretch to the first icon and shrink (never below their icons) while a label is open, or take their own row in long form when the pane is too narrow (`toolbarLayout.ts`)
 - All run state and execution logic lives in PropertiesTab (no lifting to parent)
 - Models.tsx mounts SidePane(page="dag"); FileExplorer mounts SidePane(page="files")
 - Deep-link support: `Models.tsx` uses `useSearchParams` to read `?model=<unique_id>` and pre-select on load; the param stays in sync with the selection so it's part of back/forward history

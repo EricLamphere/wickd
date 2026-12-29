@@ -1,21 +1,16 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronRight, Play, Hammer, FlaskConical, Layers, Loader2, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
+import { ChevronRight, Play, Hammer, FlaskConical, Layers, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api, type ModelNode, type GraphDto, type RunOpts } from '../../../../lib/api';
-import { CloneFromProdButton } from '../slim/CloneFromProdButton';
 import { DeferToggle } from '../slim/DeferToggle';
-import { DocumentModelButton, canDocument } from './DocumentModelButton';
 import { ImpactSummary } from './ImpactSummary';
 import { DataDiffCard } from './DataDiffCard';
 import { ModelNotesCard } from './ModelNotesCard';
-import { OpenInWorkspaceButton } from './OpenInWorkspaceButton';
+import { NodeToolbar } from './NodeActions';
 import { UnitTestsSection } from './UnitTestsSection';
-import { InheritDescriptionsButton } from '../propagation/InheritDescriptionsButton';
 import { childrenOfType, isSemanticType } from '../../lib/semantic';
 import { SemanticDetails } from './SemanticDetails';
 import { ExploreButton } from '../../Metrics/ExploreButton';
-import { AddToSemanticLayerButton } from '../semantic/AddToSemanticLayerButton';
-import { startRefactor } from '../../lib/refactorEvents';
 
 type RunCommand = 'run' | 'build' | 'test';
 
@@ -313,6 +308,16 @@ export function PropertiesTab({
 
   return (
     <div className="flex-1 p-4 flex flex-col gap-4">
+      <NodeToolbar
+        projectId={projectId}
+        model={model}
+        graph={graph}
+        page={page}
+        onNavigateToFiles={onNavigateToFiles}
+        onNavigateToDag={onNavigateToDag}
+        onViewDocs={onViewDocs}
+        onDelete={onDelete}
+      />
       {/* Name + type header */}
       <div className="flex flex-col gap-1">
         <span className="font-semibold text-gray-100 text-sm break-all">{model.name}</span>
@@ -327,6 +332,7 @@ export function PropertiesTab({
           )}
         </div>
       </div>
+
 
       {/* Error/warn message */}
       {model.message && ERROR_STATUSES.has(model.status) && (
@@ -578,57 +584,6 @@ export function PropertiesTab({
         </div>
       )}
 
-      {/* Action buttons */}
-      <div className="flex flex-col gap-2 pt-2">
-        {page === 'dag' && model.original_file_path && (
-          <button
-            onClick={onNavigateToFiles}
-            className="w-full py-2 text-sm rounded bg-brand-900/40 hover:bg-brand-800/60 text-brand-300 border border-brand-800 transition-colors"
-          >
-            Open in Files
-          </button>
-        )}
-        {page === 'files' && (
-          <button
-            onClick={onNavigateToDag}
-            className="w-full py-2 text-sm rounded bg-brand-900/40 hover:bg-brand-800/60 text-brand-300 border border-brand-800 transition-colors"
-          >
-            Open in DAG
-          </button>
-        )}
-        <button
-          onClick={onViewDocs}
-          className="flex items-center justify-center gap-2 w-full py-2 text-sm rounded bg-surface-elevated hover:bg-gray-700 text-gray-300 border border-gray-700 transition-colors"
-        >
-          <BookOpen className="w-4 h-4" />
-          View docs
-        </button>
-        <OpenInWorkspaceButton projectId={projectId} model={model} />
-        {canDocument(model) && (
-          <DocumentModelButton key={model.unique_id} projectId={projectId} model={model} />
-        )}
-        {canDocument(model) && <InheritDescriptionsButton projectId={projectId} uniqueId={model.unique_id} />}
-        <AddToSemanticLayerButton model={model} graph={graph} />
-        <CloneFromProdButton projectId={projectId} name={model.name} resourceType={model.resource_type} materialized={model.materialized} />
-        {model.resource_type === 'model' && model.original_file_path && (
-          <button
-            onClick={() => startRefactor({ op: 'rename_model', uniqueId: model.unique_id, model: model.name })}
-            title="Rename the model's file, every ref() to it and its YAML entry (wickd Pro); you review every change first"
-            className="flex items-center justify-center gap-2 w-full py-2 text-sm rounded bg-surface-elevated hover:bg-gray-700 text-gray-300 border border-gray-700 transition-colors"
-          >
-            <Wand2 className="w-4 h-4" />
-            Rename model…
-          </button>
-        )}
-        {model.resource_type === 'model' && model.original_file_path && (
-          <button
-            onClick={onDelete}
-            className="w-full py-2 text-sm rounded border border-red-900/50 hover:bg-red-950/30 text-red-500 hover:text-red-400 transition-colors"
-          >
-            Delete model
-          </button>
-        )}
-      </div>
     </div>
   );
 }

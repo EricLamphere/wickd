@@ -41,6 +41,7 @@ wickd/
 │   │   │   ├── files.py             # /api/projects/{id}/files — file browser
 │   │   │   ├── docs.py              # /api/projects/{id}/docs — native docs browser
 │   │   │   ├── docs_pages.py        # /api/projects/{id}/docs-pages — Markdown pages from the docs folder (plan 28)
+│   │   │   ├── macros.py            # /api/projects/{id}/macros — each macro's file in the project, for ⌘-click in Files
 │   │   │   ├── packages.py          # /api/projects/{id}/packages + /api/packages/hub, /compat — package manager (plan 23)
 │   │   │   ├── env.py               # /api/projects/{id}/profiles + dbt-targets + dbt-target (R/W)
 │   │   │   ├── init.py              # /api/projects/{id}/init — steps, pipeline, PTY session
@@ -546,6 +547,7 @@ GET    /api/projects/{id}/events                         SSE
 
 GET    /api/projects/{id}/search?q=&limit=               the same search within one project (project home page's search bar); 404 for an unknown project
 GET    /api/projects/{id}/models                         graph: nodes (with fqn, package_name, config for the DAG's selector engine; columns carry `source` manifest / catalog / lineage — undocumented ones from catalog.json, Pro: lineage when the catalog lacks the node), project_name, selectors (YAML selectors), catalog_generated_at, edges, unit_tests (dbt 1.8+ unit tests, kept out of nodes; each with model_unique_id, description, inputs, expect_rows, has_overrides, status, message and — when its last run failed — `diff` {columns, rows [{status, expected, actual}], schema_changed, elided})
+GET    /api/projects/{id}/macros                         macros whose file is inside the project: {root_package, macros: [{unique_id, name, package_name, path}]} (package macros under the packages install path, found by their dbt_project.yml name; dbt's own and adapter macros left out; empty without a manifest)
 POST   /api/projects/{id}/models
 GET    /api/projects/{id}/models/{unique_id}
 DELETE /api/projects/{id}/models/{unique_id}

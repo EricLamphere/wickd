@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type FileContentDto, type GraphDto, type ModelNode, type MovedPathDto } from '../../../lib/api';
 import { useProjectEvents } from '../../../lib/sse';
 import NavRail from '../components/NavRail';
@@ -38,6 +38,8 @@ export default function FileExplorerPage() {
   const pathParam = searchParams.get('path');
   const modelParam = searchParams.get('model');
   const columnParam = searchParams.get('column');
+  // ?macro= (with ?path=) is a macro ⌘-clicked in a SQL file: its definition is scrolled to and flashed
+  const macroParam = searchParams.get('macro');
 
   const [openFile, setOpenFile] = useState<FileContentDto | null>(null);
   const [edited, setEdited] = useState<string | undefined>(undefined);
@@ -97,6 +99,13 @@ export default function FileExplorerPage() {
     queryFn: () => api.models.graph(id),
     refetchInterval: false,
   });
+  // Each macro's file, for ⌘-click on macro calls (refetched when the manifest changes)
+  const qc = useQueryClient();
+  const { data: macroIndex } = useQuery({
+    queryKey: ['macros', id],
+    queryFn: () => api.models.macros(id),
+    staleTime: Infinity,
+  });
 
   const { data: project } = useQuery({
     queryKey: ['project', id],
@@ -142,7 +151,8 @@ export default function FileExplorerPage() {
       const d = event.data as { test_uid: string };
       setFailedTestUid(d.test_uid);
     }
-  }, []));
+    if (event.type === 'graph_changed') qc.invalidateQueries({ queryKey: ['macros', id] });
+  }, [id, qc]));
 
   const loadFile = useCallback(async (path: string, testNode: ModelNode | null, target: YamlTarget | null = null) => {
     const seq = ++loadSeqRef.current;
@@ -204,6 +214,11 @@ export default function FileExplorerPage() {
     setSearchParams({ path });
   }, [pathParam, setSearchParams]);
 
+  /** Opens the file defining a ⌘-clicked macro, at its definition. */
+  const openMacroFile = useCallback((path: string, macro: string) => {
+    setSearchParams({ path, macro });
+  }, [setSearchParams]);
+
   /** Opens a node's file from the SidePane, keeping ?model= so a YAML file lands on that node. */
   const openNodeFile = useCallback((path: string, uniqueId?: string) => {
     if (!uniqueId) { openFileNode(path); return; }
@@ -252,13 +267,16 @@ export default function FileExplorerPage() {
       return;
     }
 
-    const key = `${pathParam}\n${modelParam ?? ''}\n${columnParam ?? ''}`;
+    const key = `${pathParam}\n${modelParam ?? ''}\n${columnParam ?? ''}\n${macroParam ?? ''}`;
     if (loadedKeyRef.current === key) return;
     loadedKeyRef.current = key;
     // A test deep link also selects that test in the SidePane
     const testNode = graph.nodes.find((n) => n.unique_id === modelParam && n.resource_type === 'test') ?? null;
-    loadFile(pathParam, testNode, yamlTargetFor(graph, pathParam, modelParam, columnParam));
-  }, [graph, pathParam, modelParam, columnParam, SESSION_KEY, setSearchParams, loadFile]);
+    const target: YamlTarget | null = macroParam
+      ? { kind: 'macro', name: macroParam }
+      : yamlTargetFor(graph, pathParam, modelParam, columnParam);
+    loadFile(pathParam, testNode, target);
+  }, [graph, pathParam, modelParam, columnParam, macroParam, SESSION_KEY, setSearchParams, loadFile]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -376,6 +394,8 @@ export default function FileExplorerPage() {
             modelUid={modelUid}
             graph={graph ?? null}
             onNavigateToFile={openFileNode}
+            macroIndex={macroIndex ?? null}
+            onNavigateToMacro={openMacroFile}
             yamlTarget={yamlTarget}
             onTestSelected={(testNode) => setSelectedTestNode(testNode)}
           />

@@ -3,6 +3,7 @@
 // the Files editor can scroll to it and highlight it briefly.
 import type { GraphDto, ModelNode } from '../../../../lib/api';
 import { findUnitTestLine } from './unitTestLine';
+import { findMacroDefinition } from './macroLinks';
 
 /** 1-based, inclusive line range. */
 export interface LineRange { start: number; end: number }
@@ -10,6 +11,8 @@ export interface LineRange { start: number; end: number }
 export type YamlTarget =
   | { kind: 'test'; testMetadataName: string | null; columnName: string | null; attachedNode: string | null }
   | { kind: 'unit_test'; name: string }
+  /** `{% macro <name>(` … `{% endmacro %}` in a macro's .sql file (⌘-click on a macro call) */
+  | { kind: 'macro'; name: string }
   /** `- name: <name>` under `<section>:`, inside `parent` when given (source tables), then `column` inside it */
   | { kind: 'entry'; section: string; name: string; parent?: { section: string; name: string }; column?: string | null };
 
@@ -180,6 +183,7 @@ export function findTestLineInYaml(
 
 /** The lines a target covers in `content`, or null when it isn't there. */
 export function findYamlTargetRange(content: string, target: YamlTarget): LineRange | null {
+  if (target.kind === 'macro') return findMacroDefinition(content, target.name);
   const lines = content.split('\n');
   if (target.kind === 'test' || target.kind === 'unit_test') {
     const line = target.kind === 'test'

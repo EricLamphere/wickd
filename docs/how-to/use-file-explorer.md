@@ -56,6 +56,10 @@ The file watcher detects saved changes and publishes a `files_changed` event, wh
 
 **Extract a CTE into a model (Pro).** In a model's SQL, put the cursor on a CTE's name, right-click and choose **Extract CTE to model…**. Save the file first. See [Refactor models and columns](refactor.md).
 
+## Jumping to a ref, source or macro
+
+Hold **⌘** (Ctrl on Windows/Linux) in a SQL file to underline every `ref()`, `source()` and macro call, then click one to open the file that defines it. A macro call opens its `.sql` file scrolled to the macro, briefly highlighted. Calls resolve the way dbt does: `{{ dbt_utils.star(...) }}` opens the package's macro under `dbt_packages/`, and a bare `{{ cents_to_dollars(...) }}` opens the project's own macro. dbt's built-in and adapter macros live outside the project, so they aren't links.
+
 ## Navigating to the DAG from a file
 
 When a model is open in the editor, the **SidePane** on the right shows the model's DAG metadata:
@@ -63,9 +67,9 @@ When a model is open in the editor, the **SidePane** on the right shows the mode
 - Upstream dependencies and tags
 - Run controls (3×3 grid)
 
-Click **Open in DAG** in the SidePane to navigate to the Models page with that model pre-selected.
+Click **Open in DAG** in the SidePane's toolbar to navigate to the Models page with that model pre-selected.
 
-Click **Generate docs YAML** to add the model and its warehouse columns to the schema YAML in its folder (see [navigate-dag.md](navigate-dag.md#selecting-a-model) for how the file is chosen).
+Click **Generate docs YAML** (the file-plus icon) in the SidePane's toolbar to add the model and its warehouse columns to the schema YAML in its folder (see [navigate-dag.md](navigate-dag.md#selecting-a-model) for how the file is chosen).
 
 ## Running a model from the File Explorer
 
@@ -82,7 +86,7 @@ The Run panel at the bottom updates in real time.
 ## Deleting a model
 
 1. Select the model in the file tree or open it in the editor.
-2. Click **Delete** in the SidePane action buttons.
+2. Click **Delete** (the trash icon) in the SidePane's toolbar.
 3. Confirm deletion.
 
 The model file is deleted from disk and removed from the DAG on the next graph refresh.

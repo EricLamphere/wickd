@@ -1,11 +1,11 @@
 {
   "version": 1,
   "repo": "EricLamphere/wickd",
-  "updated_at": "2026-12-29T15:01:30Z",
+  "updated_at": "2026-12-30T14:20:51Z",
   "backfilled_through": "2026-12-08",
   "totals": {
-    "downloads": 131,
-    "updates": 33,
+    "downloads": 133,
+    "updates": 34,
     "stars": 15
   },
   "series": [
@@ -253,6 +253,12 @@
       "date": "2026-12-29",
       "downloads": 131,
       "updates": 33,
+      "stars": 15
+    },
+    {
+      "date": "2026-12-30",
+      "downloads": 133,
+      "updates": 34,
       "stars": 15
     }
   ]
